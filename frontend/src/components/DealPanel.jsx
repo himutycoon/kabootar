@@ -33,6 +33,17 @@ export default function DealPanel({ parcel, meId, onChanged }) {
     finally { setBusy(false); }
   };
 
+  const cancelDeal = async () => {
+    if (!confirm(`Cancel this deal with ${partnerName}? The parcel will be open to other travellers again.`)) return;
+    setBusy(true);
+    try {
+      await api.post(`/parcels/${parcel._id}/cancel-deal`);
+      toast.success('Deal cancelled');
+      onChanged?.();
+    } catch (err) { toast.error(err.response?.data?.message || 'Could not cancel'); }
+    finally { setBusy(false); }
+  };
+
   // What this person should do now
   let hint = '';
   let action = null;
@@ -87,6 +98,11 @@ export default function DealPanel({ parcel, meId, onChanged }) {
         <div className="mt-3"><HandoverCodeCard key={codeType} parcel={parcel} type={codeType} /></div>
       )}
       {action}
+      {parcel.status === 'accepted' && (
+        <button type="button" onClick={cancelDeal} disabled={busy} className="mt-3 text-[13px] font-semibold text-slate-500 underline underline-offset-2 disabled:opacity-50">
+          Cancel this deal
+        </button>
+      )}
 
       {modal && (
         <OtpVerifyModal parcel={parcel} type={modal} onClose={() => setModal(null)} onSuccess={() => onChanged?.()} />

@@ -132,6 +132,7 @@ export default function ChatPage() {
     socket.on('parcel_completed',       onParcelChanged);
     socket.on('delivery_confirmed',     onParcelChanged);
     socket.on('parcel_in_progress',     onParcelChanged);
+    socket.on('parcel_updated',         onParcelChanged);
     socket.on('message_error',          onMsgError);
     socket.on('receive_message',        onMsg);
     socket.on('partner_typing',         onTyping);
@@ -146,6 +147,7 @@ export default function ChatPage() {
       socket.off('parcel_completed',       onParcelChanged);
       socket.off('delivery_confirmed',     onParcelChanged);
       socket.off('parcel_in_progress',     onParcelChanged);
+      socket.off('parcel_updated',         onParcelChanged);
       socket.off('receive_message',        onMsg);
       socket.off('partner_typing',         onTyping);
       socket.off('partner_stopped_typing', onStop);
@@ -398,6 +400,8 @@ export default function ChatPage() {
                         <div className="flex items-center gap-1 text-emerald-600 text-[13px] font-semibold"><Check size={13} /> Deal agreed</div>
                       ) : msg.offerStatus === 'declined' ? (
                         <div className="text-slate-500 text-[13px] font-semibold">Declined</div>
+                      ) : msg.offerStatus === 'cancelled' ? (
+                        <div className="text-slate-500 text-[13px] font-semibold">Deal cancelled</div>
                       ) : mine ? (
                         <div className="text-slate-500 text-[13px]">Waiting for a reply</div>
                       ) : (

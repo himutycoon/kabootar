@@ -11,7 +11,7 @@ const messageSchema = new mongoose.Schema({
   amount:    { type: Number, default: null },
   // Offers belong to one parcel and can be accepted or declined by the other person
   parcelId:    { type: mongoose.Schema.Types.ObjectId, ref: 'Parcel', default: null },
-  offerStatus: { type: String, enum: ['pending', 'accepted', 'declined', null], default: null },
+  offerStatus: { type: String, enum: ['pending', 'accepted', 'declined', 'cancelled', null], default: null },
 });
 
 messageSchema.index({ senderId: 1, receiverId: 1, timestamp: -1 });

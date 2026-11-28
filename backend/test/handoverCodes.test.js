@@ -42,6 +42,8 @@ test('handover codes go to the sender, never the traveller', async (t) => {
   assert.equal(notifications.length, 1);
   assert.equal(notifications[0].userId, SENDER);
   assert.ok(notifications[0].body.includes(code));
+  assert.equal((await call('POST', '/pickup/generate', TRAVELER, { parcelId: 'p1' })).status, 429, 'cannot spam the sender with new codes');
+  assert.equal(parcel.pickupOtp, code, 'the existing code is untouched');
 
   x = await call('GET', '/pickup/active/p1', SENDER);
   assert.deepEqual([x.body.active, x.body.otp], [true, code]);

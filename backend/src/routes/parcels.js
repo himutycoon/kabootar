@@ -149,6 +149,21 @@ router.get('/by-sender/:userId', protect, async (req, res) => {
   }
 });
 
+// POST /api/parcels/:id/cancel-deal — sender or traveller calls off the deal before pickup
+router.post('/:id/cancel-deal', protect, async (req, res) => {
+  try {
+    const parcel = await Parcel.findById(req.params.id);
+    if (!parcel) return res.status(404).json({ message: 'Parcel not found' });
+    const { cancelDeal } = require('../utils/offers');
+    const result = await cancelDeal(parcel, req.user, req.io);
+    if (result.error) return res.status(result.status || 400).json({ message: result.error });
+    require('./explore').clearExploreCache(); // it is open again, so it should show in the feed
+    res.json({ parcel: result.parcel });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 // POST /api/parcels/:id/accept — traveler accepts parcel against one of their own
 // trips; optionally locks in offeredPrice. Requires tripId so we can enforce the
 // trip's stated weight capacity instead of letting a traveler overbook.
@@ -349,8 +364,15 @@ router.patch('/:id', protect, async (req, res) => {
 // DELETE /api/parcels/:id
 router.delete('/:id', protect, async (req, res) => {
   try {
-    const parcel = await Parcel.findOneAndDelete({ _id: req.params.id, userId: req.user._id });
+    const parcel = await Parcel.findOne({ _id: req.params.id, userId: req.user._id });
     if (!parcel) return res.status(404).json({ message: 'Parcel not found or not authorized' });
+    // A parcel with a traveller can't just vanish: cancel the deal first, or finish the delivery
+    if (!['open', 'cancelled'].includes(parcel.status)) {
+      return res.status(400).json({ message: parcel.status === 'accepted'
+        ? 'This parcel has a traveller. Cancel the deal first if you want to remove it.'
+        : 'This parcel is in progress or already delivered, so it cannot be deleted.' });
+    }
+    await parcel.deleteOne();
     res.json({ message: 'Parcel deleted' });
   } catch (err) {
     res.status(500).json({ message: err.message });

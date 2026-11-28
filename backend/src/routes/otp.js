@@ -15,6 +15,7 @@ const { notify } = require('../utils/notifications');
 // traveller who requested it.
 
 const CODE_TTL_MS  = 10 * 60 * 1000;
+const RESEND_AFTER_MS = 30 * 1000; // stops a traveller flooding the sender with codes
 const MAX_ATTEMPTS = 5;
 
 const generateOtp = () => crypto.randomInt(100000, 1000000).toString();
@@ -57,6 +58,11 @@ router.post('/:type/generate', protect, async (req, res) => {
       return res.status(400).json({ message: 'Parcel must be picked up first' });
     }
 
+    const issuedAt = parcel[f.expiry] ? parcel[f.expiry].getTime() - CODE_TTL_MS : 0;
+    if (parcel[f.code] && Date.now() - issuedAt < RESEND_AFTER_MS) {
+      return res.status(429).json({ message: 'A code was just sent. Wait about 30 seconds before asking for another.' });
+    }
+
     const code = generateOtp();
     parcel[f.code]     = code;
     parcel[f.expiry]   = new Date(Date.now() + CODE_TTL_MS);
@@ -71,6 +77,7 @@ router.post('/:type/generate', protect, async (req, res) => {
       data: { type: `${type}_code`, parcelId: String(parcel._id), screen: '/my-parcels' },
     }).catch(() => {});
     req.io?.to(String(parcel.userId)).emit('handover_code', { parcelId: String(parcel._id), type });
+    if (type === 'delivery') req.io?.to(String(parcel.userId)).emit('parcel_updated', { parcelId: String(parcel._id), status: parcel.status });
 
     res.json({ message: 'Code sent to the sender', expiresAt: parcel[f.expiry] });
   } catch (err) {
@@ -133,6 +140,14 @@ router.post('/:type/verify', protect, async (req, res) => {
       parcel.status = 'picked';
       parcel.pickedAt = new Date();
       await parcel.save();
+      // The sender's card moves on to the delivery step straight away
+      notify(parcel.userId, {
+        title: 'Parcel picked up',
+        body:  `The traveller has your parcel ${parcel.fromCity} → ${parcel.toCity}. You will get a delivery code when it arrives.`,
+        type:  'parcel',
+        data:  { type: 'pickup_confirmed', parcelId: String(parcel._id), screen: '/my-parcels' },
+      }).catch(() => {});
+      req.io?.to(String(parcel.userId)).emit('parcel_updated', { parcelId: String(parcel._id), status: 'picked' });
       return res.json({ parcel, message: 'Pickup confirmed' });
     }
 

@@ -8,10 +8,10 @@ let parcel, trips, messages, committed = 0;
 const notified = [];
 stub('src/models/Parcel.js', { findById: async (id) => (parcel && String(parcel._id) === String(id) ? parcel : null) });
 stub('src/models/Trip.js', { find: async (q) => trips.filter(t => t.userId === q.userId && t.status === q.status) });
-stub('src/models/Message.js', { updateMany: async (q, u) => { messages.filter(m => m.parcelId === q.parcelId && m.offerStatus === 'pending' && m._id !== q._id.$ne).forEach(m => Object.assign(m, u)); } });
+stub('src/models/Message.js', { updateMany: async (q, u) => { messages.filter(m => m.parcelId === q.parcelId && m.offerStatus === q.offerStatus && (!q._id || m._id !== q._id.$ne)).forEach(m => Object.assign(m, u)); } });
 stub('src/utils/tripCapacity.js', { getCommittedWeight: async () => committed });
 stub('src/utils/notifications.js', { notify: async (u, n) => { notified.push({ u, ...n }); } });
-const { validateOfferParcel, acceptOffer, declineOffer } = load('src/utils/offers.js');
+const { validateOfferParcel, acceptOffer, declineOffer, cancelDeal } = load('src/utils/offers.js');
 
 const freshParcel = () => ({ _id: 'p1', userId: S, travelerId: null, status: 'open', weight: 2, fromCity: 'Delhi', toCity: 'Patna', async save() { return this; } });
 const offer = (from, to, amount = 300) => ({ _id: 'm1', type: 'offer', senderId: from, receiverId: to, parcelId: 'p1', amount, offerStatus: 'pending', async save() { return this; } });
@@ -86,4 +86,26 @@ test('declining marks the offer and tells the offerer', async () => {
   assert.equal(msg.offerStatus, 'declined');
   assert.equal(parcel.status, 'open');
   assert.equal(notified[0].u, S);
+});
+
+test('either person can cancel a deal before pickup; the parcel goes back to open', async () => {
+  const msg = offer(S, T);
+  messages = [msg];
+  await acceptOffer(msg, { _id: T, name: 'Trav' }, io);
+  parcel.pickupOtp = '123456'; parcel.pickupOtpExpiry = new Date(Date.now() + 60000);
+  notified.length = 0;
+
+  assert.equal((await cancelDeal(parcel, { _id: X, name: 'X' }, io)).status, 403, 'a stranger cannot cancel');
+  const r = await cancelDeal(parcel, { _id: T, name: 'Trav' }, io);
+  assert.equal(r.error, undefined);
+  assert.deepEqual([parcel.status, parcel.travelerId, parcel.tripId, parcel.pickupOtp], ['open', null, null, null]);
+  assert.equal(msg.offerStatus, 'cancelled');
+  assert.equal(notified[0].u, S, 'the other person is told');
+});
+
+test('a deal cannot be cancelled once the parcel is picked up', async () => {
+  parcel.status = 'picked'; parcel.travelerId = T;
+  const r = await cancelDeal(parcel, { _id: S, name: 'S' }, io);
+  assert.equal(r.status, 400);
+  assert.equal(parcel.status, 'picked');
 });

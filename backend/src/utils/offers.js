@@ -104,4 +104,33 @@ async function declineOffer(message, responder, io) {
   return { message };
 }
 
-module.exports = { validateOfferParcel, acceptOffer, declineOffer };
+// Either person can call off a deal until the parcel has been picked up. The parcel
+// goes back to the open list so another traveller can take it.
+async function cancelDeal(parcel, user, io) {
+  const isSender = same(parcel.userId, user._id);
+  const isTraveller = same(parcel.travelerId, user._id);
+  if (!isSender && !isTraveller) return { status: 403, error: 'Only the sender or the traveller can cancel this deal' };
+  if (parcel.status !== 'accepted') return { status: 400, error: 'A deal can only be cancelled before the parcel is picked up' };
+
+  const otherId = String(isSender ? parcel.travelerId : parcel.userId);
+  parcel.travelerId = null;
+  parcel.tripId = null;
+  parcel.status = 'open';
+  parcel.acceptedAt = null;
+  for (const k of ['pickupOtp', 'pickupOtpExpiry', 'deliveryOtp', 'deliveryOtpExpiry']) parcel[k] = null;
+  parcel.pickupOtpAttempts = 0;
+  parcel.deliveryOtpAttempts = 0;
+  await parcel.save();
+  await Message.updateMany({ parcelId: parcel._id, type: 'offer', offerStatus: 'accepted' }, { offerStatus: 'cancelled' });
+
+  notify(otherId, {
+    title: 'Deal cancelled',
+    body:  `${user.name} cancelled the deal for ${parcel.fromCity} → ${parcel.toCity}. The parcel is open again.`,
+    type:  'parcel',
+    data:  { type: 'parcel_cancelled', parcelId: String(parcel._id), senderId: String(user._id), screen: `/chat/${user._id}` },
+  }).catch(() => {});
+  for (const id of [otherId, String(user._id)]) io?.to(id).emit('parcel_updated', { parcelId: String(parcel._id), status: 'open' });
+  return { parcel };
+}
+
+module.exports = { validateOfferParcel, acceptOffer, declineOffer, cancelDeal };
