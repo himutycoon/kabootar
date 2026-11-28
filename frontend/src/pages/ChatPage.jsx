@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { saveCache, readCache } from '../lib/offlineCache';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 import { getSocket, getRoomId } from '../lib/socket';
@@ -29,16 +29,18 @@ export default function ChatPage() {
   const { userId } = useParams();
   const { user }   = useAuth();
   const navigate   = useNavigate();
+  const location   = useLocation();
   const d          = useDesktopWeb(); // desktop browser → render inside the two-pane messages shell
 
   const [cachedChat] = useState(() => readCache(`chat_${userId}`));
   const [messages,       setMessages]       = useState(() => cachedChat?.data?.messages || []);
-  const [partner,        setPartner]        = useState(() => cachedChat?.data?.partner || null);
+  const [partner,        setPartner]        = useState(() => cachedChat?.data?.partner || location.state?.partner || null);
   const [text,           setText]           = useState('');
   const [loading,        setLoading]        = useState(!cachedChat);
   const [showRating,     setShowRating]     = useState(false);
   const [showSafetyMenu, setShowSafetyMenu] = useState(false);
-  const [activeParcel,   setActiveParcel]   = useState(null);
+  const [cachedDeal] = useState(() => readCache(`chatdeal_${userId}`));
+  const [activeParcel,   setActiveParcel]   = useState(() => cachedDeal?.data?.active || null);
   const [reviewableParcel, setReviewableParcel] = useState(null);
   const [showOfferPanel, setShowOfferPanel] = useState(false);
   const [offerAmount,    setOfferAmount]    = useState('');
@@ -79,6 +81,7 @@ export default function ChatPage() {
 
       const active = parcels.find(p => between(p) && !['completed', 'cancelled'].includes(p.status)) || null;
       setActiveParcel(active);
+      saveCache(`chatdeal_${userId}`, { active });
       // A completed delivery between us that I haven't reviewed yet
       setReviewableParcel(parcels.find(p => {
         if (!between(p) || p.status !== 'completed') return false;
@@ -156,7 +159,7 @@ export default function ChatPage() {
 
   // Keep the latest messages on the device so reopening a chat is instant
   useEffect(() => {
-    if (!partner || loading) return;
+    if (!partner || loading) return; // only save once the real messages have arrived
     const sent = messages.filter(x => !x.sending).slice(-60);
     if (sent.length) saveCache(`chat_${userId}`, { messages: sent, partner });
   }, [messages, partner, loading, userId]);
@@ -230,12 +233,12 @@ export default function ChatPage() {
 
   const isMine = (msg) => msg.senderId === user?._id || msg.senderId?._id === user?._id;
 
-  if (loading && d) return (
+  if (loading && !partner && d) return (
     <MessagesLayout activeId={userId}>
       <div className="flex-1 flex items-center justify-center"><KabutarLoader text="Opening chat…" /></div>
     </MessagesLayout>
   );
-  if (loading) return (
+  if (loading && !partner) return (
     <div className="fixed inset-0 bg-white flex flex-col z-50">
       <div className="h-14 border-b border-stone-100 animate-pulse bg-white" />
       <div className="flex-1 flex items-center justify-center bg-stone-50"><KabutarLoader text="Opening chat…" /></div>
@@ -313,7 +316,16 @@ export default function ChatPage() {
 
       {/* ── Messages — scrollable middle section ── */}
       <div className={`flex-1 overflow-y-auto py-4 space-y-2 ${d ? 'px-6' : 'px-4'}`}>
-        {messages.length === 0 && (
+        {loading && messages.length === 0 && (
+          <div className="space-y-3 pt-2" aria-hidden="true">
+            {[['w-2/3', false], ['w-1/2', true], ['w-3/5', false], ['w-2/5', true]].map(([w, mine], i) => (
+              <div key={i} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                <div className={`h-10 ${w} rounded-2xl bg-slate-200/70 animate-pulse`} />
+              </div>
+            ))}
+          </div>
+        )}
+        {!loading && messages.length === 0 && (
           <div className="text-center py-10 px-6">
             <span className="w-12 h-12 rounded-full bg-white border border-slate-200 text-slate-500 inline-flex items-center justify-center"><ShieldCheck size={20} /></span>
             <p className="mt-3 text-[15px] font-semibold text-slate-900">Say hello</p>

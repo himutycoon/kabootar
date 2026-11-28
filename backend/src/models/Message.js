@@ -15,5 +15,9 @@ const messageSchema = new mongoose.Schema({
 });
 
 messageSchema.index({ senderId: 1, receiverId: 1, timestamp: -1 });
+// The conversation list searches by either side; the second branch had no index to start from
+messageSchema.index({ receiverId: 1, timestamp: -1 });
+messageSchema.index({ senderId: 1, timestamp: -1 });
+messageSchema.index({ receiverId: 1, senderId: 1, read: 1 }); // unread counts
 
 module.exports = mongoose.model('Message', messageSchema);

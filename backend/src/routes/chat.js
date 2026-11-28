@@ -13,29 +13,27 @@ router.get('/conversations', protect, async (req, res) => {
   try {
     const userId = req.user._id;
 
-    const messages = await Message.find({
-      $or: [{ senderId: userId }, { receiverId: userId }],
-    }).sort({ timestamp: -1 });
+    // One database pass: last message and unread count per person (no full history download)
+    const rows = await Message.aggregate([
+      { $match: { $or: [{ senderId: userId }, { receiverId: userId }] } },
+      { $sort: { timestamp: -1 } },
+      { $group: {
+          _id: { $cond: [{ $eq: ['$senderId', userId] }, '$receiverId', '$senderId'] },
+          lastMessage: { $first: '$$ROOT' },
+          unreadCount: { $sum: { $cond: [{ $and: [{ $eq: ['$receiverId', userId] }, { $eq: ['$read', false] }] }, 1, 0] } },
+      } },
+      { $sort: { 'lastMessage.timestamp': -1 } },
+      { $limit: 100 },
+    ]);
 
-    const partnerMap = new Map();
-    for (const msg of messages) {
-      const partnerId = msg.senderId.toString() === userId.toString()
-        ? msg.receiverId.toString()
-        : msg.senderId.toString();
-      if (!partnerMap.has(partnerId)) partnerMap.set(partnerId, msg);
-    }
-
-    const conversations = await Promise.all(
-      Array.from(partnerMap.entries()).map(async ([partnerId, lastMsg]) => {
-        const partner = await User.findById(partnerId).select('name maskedPhone rating totalRatings profileImage kycStatus');
-        const unreadCount = await Message.countDocuments({
-          senderId: partnerId,
-          receiverId: userId,
-          read: false,
-        });
-        return { partner, lastMessage: lastMsg, unreadCount };
-      })
-    );
+    const partners = await User.find({ _id: { $in: rows.map(r => r._id) } })
+      .select('name maskedPhone rating totalRatings profileImage kycStatus');
+    const byId = new Map(partners.map(p => [String(p._id), p]));
+    const conversations = rows.map(r => ({
+      partner: byId.get(String(r._id)) || null,
+      lastMessage: r.lastMessage,
+      unreadCount: r.unreadCount,
+    }));
 
     res.json({ conversations });
   } catch (err) {
@@ -61,14 +59,12 @@ router.get('/:userId', protect, async (req, res) => {
       .skip((page - 1) * limit)
       .limit(limit);
 
-    await Message.updateMany(
-      { senderId: otherId, receiverId: myId, read: false },
-      { read: true }
-    );
-
     const partner = await User.findById(otherId).select('name maskedPhone rating totalRatings profileImage kycStatus');
 
     res.json({ messages: messages.reverse(), partner });
+
+    // Mark as read after replying so opening a chat doesn't wait on the write
+    Message.updateMany({ senderId: otherId, receiverId: myId, read: false }, { read: true }).catch(() => {});
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

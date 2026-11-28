@@ -65,7 +65,7 @@ export default function ChatListPage() {
       ) : (
         <div className={`${m.card} divide-y divide-slate-100 overflow-hidden`}>
           {list.map(({ partner, lastMessage, unreadCount }) => (
-            <button key={partner._id} type="button" onClick={() => navigate(`/chat/${partner._id}`)}
+            <button key={partner._id} type="button" onClick={() => navigate(`/chat/${partner._id}`, { state: { partner } })}
               className={`w-full flex items-center gap-3 px-4 py-3.5 text-left ${m.press}`}>
               <Avatar user={partner} size={48} />
               <span className="flex-1 min-w-0">
