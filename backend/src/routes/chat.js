@@ -1,6 +1,7 @@
 const express = require('express');
 const { isBlockedBetween } = require('../utils/blocks');
 const { isTrustedImageUrl } = require('../utils/safeUrl');
+const { validateOfferParcel, acceptOffer, declineOffer } = require('../utils/offers');
 const router = express.Router();
 const Message = require('../models/Message');
 const User = require('../models/User');
@@ -73,6 +74,25 @@ router.get('/:userId', protect, async (req, res) => {
   }
 });
 
+// POST /api/chat/offers/:messageId/respond — { action: 'accept' | 'decline' }
+router.post('/offers/:messageId/respond', protect, async (req, res) => {
+  try {
+    const message = await Message.findById(req.params.messageId);
+    if (!message) return res.status(404).json({ message: 'Offer not found' });
+    const action = req.body?.action;
+    if (!['accept', 'decline'].includes(action)) return res.status(400).json({ message: 'action must be accept or decline' });
+    if (await isBlockedBetween(req.user._id, message.senderId)) return res.status(403).json({ message: "You can't respond to this user." });
+    const result = action === 'accept'
+      ? await acceptOffer(message, req.user, req.io)
+      : await declineOffer(message, req.user, req.io);
+    if (result.error) return res.status(result.status || 400).json({ message: result.error });
+    require('./explore').clearExploreCache(); // an accepted parcel leaves the public feed now
+    res.json({ message: result.message, parcel: result.parcel || null });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 // POST /api/chat/:userId
 router.post('/:userId', protect, async (req, res) => {
   try {
@@ -93,6 +113,13 @@ router.post('/:userId', protect, async (req, res) => {
       return res.status(403).json({ message: "You can't message this user." });
     }
 
+    let offerParcelId = null;
+    if (type === 'offer') {
+      const { parcel, error } = await validateOfferParcel(req.body.parcelId, req.user._id, req.params.userId, amount);
+      if (error) return res.status(400).json({ message: error });
+      offerParcelId = parcel ? parcel._id : null;
+    }
+
     const message = await Message.create({
       senderId:  req.user._id,
       receiverId: req.params.userId,
@@ -100,6 +127,8 @@ router.post('/:userId', protect, async (req, res) => {
       type:      type || 'text',
       amount:    amount || null,
       imageUrl:  imageUrl || null,
+      parcelId:    offerParcelId,
+      offerStatus: offerParcelId ? 'pending' : null,
     });
 
     if (req.io) {
@@ -112,6 +141,8 @@ router.post('/:userId', protect, async (req, res) => {
         type:      message.type,
         amount:    message.amount,
         imageUrl:  message.imageUrl,
+        parcelId:    message.parcelId,
+        offerStatus: message.offerStatus,
         timestamp: message.timestamp,
       });
     }

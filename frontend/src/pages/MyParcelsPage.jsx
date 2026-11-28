@@ -175,7 +175,7 @@ export default function MyParcelsPage() {
       const busy = uploadingPhoto[`${parcel._id}-${type}`];
       return (
         <label className={`${btn.secondary} ${btn.md} cursor-pointer ${busy ? 'opacity-60 pointer-events-none' : ''}`}>
-          <Camera size={15} /> {busy ? 'Uploading…' : `Upload ${type} photo`}
+          <Camera size={15} /> {busy ? 'Uploading…' : `Add ${type} photo (optional)`}
           <input type="file" accept="image/*" className="hidden" disabled={busy}
             onChange={e => e.target.files[0] && uploadPhoto(parcel._id, type, e.target.files[0])} />
         </label>
@@ -279,12 +279,12 @@ export default function MyParcelsPage() {
                     {step && (
                       <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
                         <p className="text-sm font-semibold text-slate-900">{step === 'pickup' ? 'Confirm pickup' : 'Confirm delivery'}</p>
-                        <p className="text-[13px] text-slate-500 mt-0.5">Upload a {step} photo, then send a one-time code to the sender and enter it when they give it to you.</p>
+                        <p className="text-[13px] text-slate-500 mt-0.5">When you meet, send a one-time code to the sender and enter it when they read it out to you. {step === 'delivery' ? 'Entering the delivery code completes the order. ' : ''}A photo is optional but gives both of you proof.</p>
                         <div className={`flex gap-3 mt-3 ${isDesktopWeb ? 'items-center' : 'flex-col items-stretch'}`}>
                           {stepPhoto
                             ? <img src={stepPhoto} alt={`${step} photo`} className="w-16 h-16 rounded-lg object-cover border border-slate-200" />
                             : photoInput(parcel, step)}
-                          <button type="button" onClick={() => setOtpModal({ parcel, type: step })} disabled={!stepPhoto} className={`${btn.primary} ${btn.md}`}>
+                          <button type="button" onClick={() => setOtpModal({ parcel, type: step })} className={`${btn.primary} ${btn.md}`}>
                             <KeyRound size={15} /> Confirm with code
                           </button>
                         </div>

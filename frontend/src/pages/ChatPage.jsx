@@ -4,15 +4,15 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 import { getSocket, getRoomId } from '../lib/socket';
-import { ArrowLeft, Send, Star, IndianRupee, Check, X, ImageIcon, MoreVertical, Package, BadgeCheck, ChevronRight, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Send, Star, IndianRupee, Check, X, ImageIcon, MoreVertical, BadgeCheck, ShieldCheck } from 'lucide-react';
 import ReportBlockSheet from '../components/ReportBlockSheet';
 import { format, isToday, isYesterday, isSameDay } from 'date-fns';
 import RatingModal from '../components/RatingModal';
-import { getTripDates } from '../lib/tripDates';
 import KabutarLoader from '../components/KabutarLoader';
 import toast from 'react-hot-toast';
 import { useDesktopWeb } from '../hooks/useDesktopWeb';
 import MessagesLayout from '../components/desktop/MessagesLayout';
+import DealPanel from '../components/DealPanel';
 
 function activeLabel(isOnline, lastSeenAt) {
   if (isOnline) return null;
@@ -40,7 +40,6 @@ export default function ChatPage() {
   const [showSafetyMenu, setShowSafetyMenu] = useState(false);
   const [activeParcel,   setActiveParcel]   = useState(null);
   const [reviewableParcel, setReviewableParcel] = useState(null);
-  const [parcelBannerOpen, setParcelBannerOpen] = useState(true);
   const [showOfferPanel, setShowOfferPanel] = useState(false);
   const [offerAmount,    setOfferAmount]    = useState('');
   const [sendingOffer,   setSendingOffer]   = useState(false);
@@ -48,7 +47,10 @@ export default function ChatPage() {
   const [isOnline,       setIsOnline]       = useState(false);
   const [lastSeenAt,     setLastSeenAt]     = useState(null);
   const [partnerTyping,  setPartnerTyping]  = useState(false);
-  const [acceptedOffers, setAcceptedOffers] = useState(() => new Set());
+  const [offerParcels,  setOfferParcels]  = useState([]);   // parcels this offer can be about
+  const [offerParcelId, setOfferParcelId] = useState('');
+  const [parcelsTick,   setParcelsTick]   = useState(0);
+  const refreshDeal = () => setParcelsTick(t => t + 1);
 
   const bottomRef     = useRef(null);
   const typingTimer   = useRef(null);
@@ -61,25 +63,39 @@ export default function ChatPage() {
       .then(r => { setMessages(r.data.messages); setPartner(r.data.partner); })
       .catch(() => {})
       .finally(() => setLoading(false));
-    // Fetch active parcel between these two users
-    api.get('/parcels/my').then(r => {
-      const parcels = r.data.parcels || [];
-      const between = (parcel) => {
-        const s = String(parcel.userId?._id || parcel.userId || '');
-        const t = String(parcel.travelerId?._id || parcel.travelerId || '');
-        return (s === userId && t === user?._id) || (t === userId && s === user?._id);
-      };
+  }, [userId, user?._id]);
 
-      setActiveParcel(parcels.find(p => between(p) && !['completed','cancelled'].includes(p.status)) || null);
+  // The parcel(s) between these two people: the active deal, anything reviewable,
+  // and open requests an offer can be about. Refreshed when a deal or code step changes.
+  useEffect(() => {
+    if (!user?._id) return;
+    Promise.all([
+      api.get('/parcels/my'),
+      api.get(`/parcels/by-sender/${userId}`).catch(() => ({ data: { parcels: [] } })),
+    ]).then(([mine, theirs]) => {
+      const parcels = mine.data.parcels || [];
+      const idOf = (x) => String(x?._id || x || '');
+      const between = (p) => (idOf(p.userId) === userId && idOf(p.travelerId) === user._id) || (idOf(p.travelerId) === userId && idOf(p.userId) === user._id);
 
+      const active = parcels.find(p => between(p) && !['completed', 'cancelled'].includes(p.status)) || null;
+      setActiveParcel(active);
       // A completed delivery between us that I haven't reviewed yet
       setReviewableParcel(parcels.find(p => {
         if (!between(p) || p.status !== 'completed') return false;
-        const iAmSender = String(p.userId?._id || p.userId || '') === user?._id;
-        return iAmSender ? !p.senderReviewed : !p.travelerReviewed;
+        return idOf(p.userId) === user._id ? !p.senderReviewed : !p.travelerReviewed;
       }) || null);
+
+      const candidates = [
+        ...(active && active.status === 'accepted' ? [active] : []),
+        ...parcels.filter(p => p.status === 'open' && idOf(p.userId) === user._id),
+        ...(theirs.data.parcels || []).filter(p => p.status === 'open'),
+      ];
+      const seen = new Set();
+      const unique = candidates.filter(p => (seen.has(String(p._id)) ? false : seen.add(String(p._id))));
+      setOfferParcels(unique);
+      setOfferParcelId(prev => (unique.some(p => String(p._id) === prev) ? prev : (unique[0] ? String(unique[0]._id) : '')));
     }).catch(() => {});
-  }, [userId, user?._id]);
+  }, [userId, user?._id, parcelsTick]);
 
   useEffect(() => {
     if (!roomId) return;
@@ -101,6 +117,16 @@ export default function ChatPage() {
     const onOffline   = ({ userId: uid, lastSeenAt: ls }) => { if (uid === userId) { setIsOnline(false); setLastSeenAt(ls); } };
 
     const onMsgError  = ({ message } = {}) => toast.error(message || 'Message not sent');
+    // The other person answered an offer, or a handover step finished
+    const onOfferUpdated = ({ messageId, offerStatus } = {}) => {
+      setMessages(prev => prev.map(m => (String(m._id) === String(messageId) ? { ...m, offerStatus } : m)));
+      refreshDeal();
+    };
+    const onParcelChanged = () => refreshDeal();
+    socket.on('offer_updated',          onOfferUpdated);
+    socket.on('parcel_completed',       onParcelChanged);
+    socket.on('delivery_confirmed',     onParcelChanged);
+    socket.on('parcel_in_progress',     onParcelChanged);
     socket.on('message_error',          onMsgError);
     socket.on('receive_message',        onMsg);
     socket.on('partner_typing',         onTyping);
@@ -111,6 +137,10 @@ export default function ChatPage() {
 
     return () => {
       socket.off('message_error',          onMsgError);
+      socket.off('offer_updated',          onOfferUpdated);
+      socket.off('parcel_completed',       onParcelChanged);
+      socket.off('delivery_confirmed',     onParcelChanged);
+      socket.off('parcel_in_progress',     onParcelChanged);
       socket.off('receive_message',        onMsg);
       socket.off('partner_typing',         onTyping);
       socket.off('partner_stopped_typing', onStop);
@@ -139,14 +169,14 @@ export default function ChatPage() {
     typingTimer.current = setTimeout(() => { isTypingRef.current = false; s.emit('stop_typing', { roomId }); }, 2000);
   };
 
-  const sendMessage = async (payload = text.trim(), msgType = 'text', amount = null, imageUrl = null) => {
+  const sendMessage = async (payload = text.trim(), msgType = 'text', amount = null, imageUrl = null, parcelId = null) => {
     if (msgType === 'text' && !payload) return;
     if (msgType === 'text') { setText(''); isTypingRef.current = false; }
     const s = getSocket();
     if (s.connected) {
-      s.emit('send_message', { senderId: user._id, receiverId: userId, text: payload, type: msgType, amount, imageUrl, roomId });
+      s.emit('send_message', { senderId: user._id, receiverId: userId, text: payload, type: msgType, amount, imageUrl, parcelId, roomId });
     } else {
-      const res = await api.post(`/chat/${userId}`, { text: payload, type: msgType, amount, imageUrl });
+      const res = await api.post(`/chat/${userId}`, { text: payload, type: msgType, amount, imageUrl, parcelId });
       setMessages(prev => [...prev, res.data.message]);
     }
   };
@@ -154,52 +184,20 @@ export default function ChatPage() {
   const sendOffer = async () => {
     const amt = parseFloat(offerAmount);
     if (!amt || amt <= 0) { toast.error('Enter a valid amount'); return; }
+    if (!offerParcelId) { toast.error('Choose which parcel this offer is for'); return; }
     setSendingOffer(true);
-    await sendMessage(`💰 Offer: ₹${amt}`, 'offer', amt);
+    await sendMessage(`Offer: ₹${amt}`, 'offer', amt, null, offerParcelId);
     setShowOfferPanel(false); setOfferAmount(''); setSendingOffer(false);
   };
 
-  const acceptOffer = async (amount, msgId) => {
+  // The server assigns the traveller and locks the price; both people see the result
+  const respondToOffer = async (msg, action) => {
     try {
-      const myRes = await api.get('/parcels/my');
-      let parcel = myRes.data.parcels.find(p => {
-        const s = String(p.userId?._id || p.userId || '');
-        const t = String(p.travelerId?._id || p.travelerId || '');
-        return (s === String(userId) || t === String(userId)) && !['completed','cancelled'].includes(p.status);
-      });
-      if (!parcel) { const r = await api.get(`/parcels/by-sender/${userId}`); parcel = r.data.parcels?.[0]; }
-      if (!parcel) { toast.error('No active parcel request found.'); return; }
-
-      const iAmSender = String(parcel.userId?._id || parcel.userId) === String(user._id);
-
-      if (iAmSender) {
-        // Sender agreeing to traveller's counter-offer — just update price
-        await api.patch(`/parcels/${parcel._id}`, { offeredPrice: amount });
-        toast.success(`₹${amount} price agreed! 🤝 Traveller will confirm pickup.`);
-      } else {
-        // Traveller accepting sender's offer — formally accept the parcel carry
-        if (parcel.status === 'open') {
-          const tripsRes = await api.get('/trips/my');
-          const myTrips = (tripsRes.data.trips || []).filter(t =>
-            t.status === 'active' &&
-            t.fromCity.toLowerCase() === parcel.fromCity.toLowerCase() &&
-            t.toCity.toLowerCase()   === parcel.toCity.toLowerCase()
-          );
-          if (!myTrips.length) {
-            toast.error(`Post a trip on ${parcel.fromCity} → ${parcel.toCity} before accepting this parcel`);
-            return;
-          }
-          // Prefer the trip with the soonest upcoming date if more than one matches
-          const trip = myTrips.sort((a, b) => getTripDates(a)[0] - getTripDates(b)[0])[0];
-          await api.post(`/parcels/${parcel._id}/accept`, { offeredPrice: amount, tripId: trip._id });
-          toast.success(`Accepted! ₹${amount} locked in 🤝 You're now carrying this parcel.`);
-        } else {
-          await api.patch(`/parcels/${parcel._id}`, { offeredPrice: amount });
-          toast.success(`₹${amount} agreed! 🤝`);
-        }
-      }
-      if (msgId != null) setAcceptedOffers(prev => new Set([...prev, msgId]));
-    } catch (err) { toast.error(err.response?.data?.message || 'Could not update — try again'); }
+      const { data } = await api.post(`/chat/offers/${msg._id}/respond`, { action });
+      setMessages(prev => prev.map(m => (String(m._id) === String(msg._id) ? { ...m, offerStatus: data.message.offerStatus } : m)));
+      refreshDeal();
+      toast.success(action === 'accept' ? 'Deal agreed. You can arrange the handover here.' : 'Offer declined');
+    } catch (err) { toast.error(err.response?.data?.message || 'Could not update. Try again'); }
   };
 
   const handleImagePick = (e) => {
@@ -308,28 +306,9 @@ export default function ChatPage() {
         </button>
       </div>
 
-      {/* ── Active parcel banner ── */}
-      {activeParcel && parcelBannerOpen && (
-        <div className="bg-white border-b border-slate-200 px-4 py-2.5 flex items-center gap-3 shrink-0">
-          <span className="w-9 h-9 rounded-lg bg-kb-50 text-kb-600 flex items-center justify-center shrink-0"><Package size={17} /></span>
-          <button type="button" onClick={() => navigate('/my-parcels')} className="flex-1 min-w-0 text-left">
-            <p className="text-[13px] font-semibold text-slate-900 truncate">
-              Parcel: {activeParcel.fromCity} → {activeParcel.toCity}
-            </p>
-            <p className="text-xs text-slate-500 mt-0.5 truncate">
-              {activeParcel.weight} kg · {
-                { open: 'Agreeing details', requested: 'Awaiting response', matched: 'Traveller found', accepted: 'Accepted, awaiting pickup', picked: 'Picked up',
-                  in_transit: 'On the way', delivered: 'Delivered, confirm receipt', completed: 'Completed'
-                }[activeParcel.status] || activeParcel.status
-              }
-              {activeParcel.offeredPrice ? ` · ₹${activeParcel.offeredPrice} agreed` : ''}
-            </p>
-          </button>
-          <ChevronRight size={18} className="text-slate-300 shrink-0" />
-          <button onClick={() => setParcelBannerOpen(false)} aria-label="Hide parcel details" className="w-8 h-8 -mr-1 rounded-full flex items-center justify-center text-slate-400 active:bg-slate-100 shrink-0">
-            <X size={15} />
-          </button>
-        </div>
+      {/* ── The deal: where the order is and what to do next ── */}
+      {activeParcel && activeParcel.status !== 'open' && (
+        <DealPanel key={activeParcel._id} parcel={activeParcel} meId={user._id} onChanged={refreshDeal} />
       )}
 
       {/* ── Messages — scrollable middle section ── */}
@@ -381,14 +360,16 @@ export default function ChatPage() {
                     <div className="flex items-center gap-1.5 font-semibold text-kb-700 text-[15px]">
                       <IndianRupee size={14} />Offer: ₹{msg.amount}
                     </div>
-                    {!mine && (
-                      acceptedOffers.has(msg._id) ? (
-                        <div className="flex items-center gap-1 text-emerald-600 text-xs font-semibold pt-1">
-                          <Check size={12} /> Accepted
-                        </div>
+                    {msg.parcelId ? (
+                      msg.offerStatus === 'accepted' ? (
+                        <div className="flex items-center gap-1 text-emerald-600 text-[13px] font-semibold"><Check size={13} /> Deal agreed</div>
+                      ) : msg.offerStatus === 'declined' ? (
+                        <div className="text-slate-500 text-[13px] font-semibold">Declined</div>
+                      ) : mine ? (
+                        <div className="text-slate-500 text-[13px]">Waiting for a reply</div>
                       ) : (
                         <div className="flex gap-2">
-                          <button onClick={() => acceptOffer(msg.amount, msg._id)}
+                          <button onClick={() => respondToOffer(msg, 'accept')}
                             className="flex-1 flex items-center justify-center gap-1 bg-emerald-600 active:bg-emerald-700 text-white text-[13px] font-semibold h-9 rounded-lg">
                             <Check size={12} /> Accept
                           </button>
@@ -396,8 +377,14 @@ export default function ChatPage() {
                             className="flex-1 bg-white border border-slate-200 text-slate-700 text-[13px] font-semibold h-9 rounded-lg">
                             Counter
                           </button>
+                          <button onClick={() => respondToOffer(msg, 'decline')} aria-label="Decline offer"
+                            className="w-9 h-9 bg-white border border-slate-200 text-slate-500 rounded-lg flex items-center justify-center">
+                            <X size={14} />
+                          </button>
                         </div>
                       )
+                    ) : (
+                      <p className="text-slate-500 text-xs">Sent from an older app version. Make a new offer to agree a deal.</p>
                     )}
                   </div>
                 ) : isImg ? (
@@ -460,19 +447,33 @@ export default function ChatPage() {
 
       {/* ── Offer panel ── */}
       {showOfferPanel && (
-        <div className="bg-white border-t border-slate-200 px-4 py-3 flex gap-2 items-center shrink-0 animate-slide-up">
+        <div className="bg-white border-t border-slate-200 px-4 py-3 shrink-0 animate-slide-up space-y-2">
+          {offerParcels.length === 0 ? (
+            <p className="text-[13px] text-slate-600">An offer needs an open parcel request. Post a parcel request first, or ask {partner?.name?.split(' ')[0] || 'them'} to post theirs.</p>
+          ) : (
+            <select value={offerParcelId} onChange={e => setOfferParcelId(e.target.value)} aria-label="Parcel this offer is for"
+              className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-[14px] text-slate-800 outline-none focus:border-kb-500">
+              {offerParcels.map(p => (
+                <option key={p._id} value={p._id}>
+                  {(String(p.userId?._id || p.userId) === user._id ? 'Your parcel' : 'Their parcel')}: {p.fromCity} → {p.toCity}, {p.weight} kg
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="flex gap-2 items-center">
           <div className="flex items-center gap-1.5 flex-1 h-11 bg-white border border-slate-200 focus-within:border-kb-500 rounded-xl px-3">
             <span className="text-slate-400 text-[15px] font-semibold">₹</span>
             <input className="flex-1 bg-transparent outline-none text-[15px] font-semibold text-slate-900"
               placeholder="Amount" type="number" min="1"
               value={offerAmount} onChange={e => setOfferAmount(e.target.value)} autoFocus />
           </div>
-          <button onClick={sendOffer} disabled={sendingOffer} className="h-11 px-4 rounded-xl bg-kb-500 active:bg-kb-600 text-white text-[14px] font-semibold disabled:opacity-50">
+          <button onClick={sendOffer} disabled={sendingOffer || offerParcels.length === 0} className="h-11 px-4 rounded-xl bg-kb-500 active:bg-kb-600 text-white text-[14px] font-semibold disabled:opacity-50">
             {sendingOffer ? 'Sending…' : 'Send offer'}
           </button>
           <button onClick={() => { setShowOfferPanel(false); setOfferAmount(''); }} aria-label="Cancel offer" className="w-10 h-10 rounded-full flex items-center justify-center text-slate-500 active:bg-slate-100">
             <X size={18} />
           </button>
+          </div>
         </div>
       )}
 

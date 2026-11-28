@@ -1,4 +1,5 @@
 const express = require('express');
+const { completeDelivery } = require('../utils/deliveries');
 const crypto = require('crypto');
 const router = express.Router();
 const Parcel = require('../models/Parcel');
@@ -135,23 +136,12 @@ router.post('/:type/verify', protect, async (req, res) => {
       return res.json({ parcel, message: 'Pickup confirmed' });
     }
 
-    parcel.status = 'delivered';
+    // The code only reaches the receiver through the sender, so entering it is the
+    // sender's confirmation: the order is complete, no extra tap needed.
     parcel.deliveredAt = new Date();
-    await parcel.save();
+    await completeDelivery(parcel, req.io);
 
-    // Ask the sender to confirm receipt (button appears in their My Parcels)
-    notify(parcel.userId, {
-      title: 'Parcel delivered — please confirm receipt',
-      body:  `Your parcel ${parcel.fromCity} → ${parcel.toCity} has been handed over. Confirm receipt to complete the delivery.`,
-      type:  'parcel',
-      data:  { type: 'awaiting_confirmation', parcelId: String(parcel._id), screen: '/my-parcels' },
-    }).catch(() => {});
-    req.io?.to(String(parcel.userId)).emit('parcel_awaiting_confirmation', {
-      parcelId: String(parcel._id),
-      message:  'Your parcel has arrived! Please confirm receipt.',
-    });
-
-    res.json({ parcel, message: 'Delivery confirmed — awaiting sender confirmation' });
+    res.json({ parcel, message: 'Delivery confirmed. The order is complete.' });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

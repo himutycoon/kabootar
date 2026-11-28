@@ -3,6 +3,7 @@ const Message = require('../models/Message');
 const User = require('../models/User');
 const { isBlockedBetween } = require('../utils/blocks');
 const { isTrustedImageUrl } = require('../utils/safeUrl');
+const { validateOfferParcel } = require('../utils/offers');
 const { sendPush } = require('../utils/notifications');
 
 // Chat rooms are named "<idA>_<idB>" with the two user IDs sorted
@@ -81,6 +82,12 @@ const setupSocket = (io) => {
         if (msgType === 'image' && !isTrustedImageUrl(imageUrl)) {
           return socket.emit('message_error', { message: 'Invalid image' });
         }
+        let offerParcelId = null;
+        if (msgType === 'offer') {
+          const { parcel, error } = await validateOfferParcel(data.parcelId, uid, receiverId, amount);
+          if (error) return socket.emit('message_error', { message: error });
+          offerParcelId = parcel ? parcel._id : null;
+        }
         const message = await Message.create({
           senderId:   uid,
           receiverId,
@@ -88,6 +95,8 @@ const setupSocket = (io) => {
           type:     msgType,
           amount:   msgType === 'offer' && Number(amount) > 0 ? Number(amount) : null,
           imageUrl: msgType === 'image' ? imageUrl : null,
+          parcelId:    offerParcelId,
+          offerStatus: offerParcelId ? 'pending' : null,
         });
         const payload = {
           _id:       message._id,
@@ -97,6 +106,8 @@ const setupSocket = (io) => {
           type:      message.type,
           amount:    message.amount,
           imageUrl:  message.imageUrl,
+          parcelId:    message.parcelId,
+          offerStatus: message.offerStatus,
           timestamp: message.timestamp,
         };
         socket.join(roomId);

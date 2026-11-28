@@ -13,6 +13,8 @@ const makeParcel = () => ({
 });
 stub('src/models/Parcel.js', { findById: async (id) => (id === 'p1' ? parcel : null) });
 stub('src/middleware/auth.js', { protect: (req, _res, next) => { req.user = { _id: req.headers['x-user'] }; next(); } });
+let completions = 0;
+stub('src/utils/deliveries.js', { completeDelivery: async (p) => { completions++; p.status = 'completed'; return p; } });
 stub('src/utils/notifications.js', { notify: async (userId, n) => { notifications.push({ userId, ...n }); } });
 
 const express = dep('express');
@@ -64,7 +66,8 @@ test('handover codes go to the sender, never the traveller', async (t) => {
   assert.equal(x.body.otp, undefined);
   assert.equal(notifications[0].userId, SENDER);
   x = await call('POST', '/delivery/verify', TRAVELER, { parcelId: 'p1', otp: parcel.deliveryOtp });
-  assert.equal(parcel.status, 'delivered');
+  assert.equal(parcel.status, 'completed', 'the delivery code completes the order');
+  assert.equal(completions, 1);
 
   parcel = makeParcel();
   await call('POST', '/pickup/generate', TRAVELER, { parcelId: 'p1' });

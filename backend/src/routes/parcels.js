@@ -17,24 +17,7 @@ function parseNeededBy(v) {
 }
 const MAX_PHOTOS = 3;
 
-// After a delivery completes, ask both people to review each other
-function promptReviews(parcel, senderId) {
-  const travelerId = parcel.travelerId?._id || parcel.travelerId;
-  if (!travelerId) return;
-  const route = `${parcel.fromCity} → ${parcel.toCity}`;
-  notify(senderId, {
-    title: 'How did your delivery go?',
-    body:  `Leave a review for your traveller on ${route}. Reviews help others decide who to trust.`,
-    type:  'parcel',
-    data:  { type: 'review_prompt', parcelId: String(parcel._id), screen: '/my-parcels?tab=history' },
-  }).catch(() => {});
-  notify(travelerId, {
-    title: 'Review your sender',
-    body:  `Your delivery ${route} is complete. Leave a review for the sender.`,
-    type:  'parcel',
-    data:  { type: 'review_prompt', parcelId: String(parcel._id), screen: '/my-parcels?tab=history' },
-  }).catch(() => {});
-}
+const { promptReviews, completeDelivery } = require('../utils/deliveries');
 const { notify } = require('../utils/notifications');
 const { assertRouteAllowed } = require('../utils/serviceCities');
 const { escapeRegex } = require('../utils/regex');
@@ -429,29 +412,7 @@ router.post('/:id/confirm-receipt', protect, async (req, res) => {
     if (parcel.status !== 'delivered')
       return res.status(400).json({ message: 'Parcel must be in delivered state first' });
 
-    parcel.status      = 'completed';
-    parcel.completedAt = new Date();
-    await parcel.save();
-
-    const User = require('../models/User');
-    await User.findByIdAndUpdate(parcel.travelerId._id, { $inc: { tripsCompleted: 1 } });
-
-    // Notify traveller — their count went up
-    notify(parcel.travelerId._id, {
-      title: '🎊 Delivery confirmed by sender!',
-      body:  `${req.user.name} confirmed receipt. Your delivery count is now updated!`,
-      type:  'parcel',
-      data:  { type: 'delivery_confirmed', parcelId: String(parcel._id), screen: '/my-parcels' },
-    }).catch(() => {});
-
-    // Real-time socket to traveller
-    req.io.to(String(parcel.travelerId._id)).emit('delivery_confirmed', {
-      parcelId:    String(parcel._id),
-      senderName:  req.user.name,
-      message:     '🎊 Sender confirmed your delivery! Delivery count updated.',
-    });
-
-    promptReviews(parcel, req.user._id);
+    await completeDelivery(parcel, req.io);
     res.json({ parcel, message: 'Receipt confirmed. Thank you!' });
   } catch (err) {
     res.status(500).json({ message: err.message });
