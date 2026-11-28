@@ -125,33 +125,20 @@ function routeTopic(from, to) {
   return `route_${clean(from)}_${clean(to)}`;
 }
 
+// Alerts that arrive while the app is open show as a designed card (see AppToaster).
+// The notification's data is kept by toast id so the card can pick an icon and open the right screen.
+const pushToasts = new Map();
+export const getPushToastMeta = (id) => pushToasts.get(id);
+export const openFromPush = (data) => navigateFromData(data);
+
 function showForegroundToast(title, body, data = {}) {
-  const icon = notifIcon(data.type);
-  const msg  = body ? `${icon} ${title}\n${body}` : `${icon} ${title}`;
-
+  const id = `push_${Date.now()}`;
+  pushToasts.set(id, data);
+  setTimeout(() => pushToasts.delete(id), 15000);
   import('react-hot-toast').then(({ default: toast }) => {
-    const id = toast(msg, {
-      duration: 6000,
-      style: { cursor: 'pointer', whiteSpace: 'pre-line' },
-    });
-    // Clicking dismisses and navigates — polyfill via pointer events on the toast container
-    const el = document.querySelector(`[data-toast-id="${id}"]`);
-    if (el) el.addEventListener('click', () => { toast.dismiss(id); navigateFromData(data); }, { once: true });
+    toast(body ? `${title}
+${body}` : title, { id, duration: 6000 });
   });
-}
-
-function notifIcon(type) {
-  const icons = {
-    message:         '💬',
-    parcel_accepted: '🎉',
-    parcel_request:  '📦',
-    new_trip:        '✈️',
-    delivered:       '✅',
-    kyc:             '🛡️',
-    delivery_confirmed: '🎊',
-    system:          '🕊️',
-  };
-  return icons[type] || '🕊️';
 }
 
 // The router registers itself here so a tapped notification opens the screen

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
+import AppToaster from './components/AppToaster';
 import { Capacitor } from '@capacitor/core';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ServiceAreaProvider } from './context/ServiceAreaContext';
@@ -163,20 +163,7 @@ export default function App() {
         <AuthProvider>
         <ServiceAreaProvider>
           <AppRoutes />
-          <Toaster
-            position="top-center"
-            toastOptions={{
-              duration: 3000,
-              style: {
-                background: '#1c1917',
-                color: '#fafaf9',
-                borderRadius: '12px',
-                fontSize: '14px',
-                fontFamily: 'Inter, sans-serif',
-              },
-              success: { iconTheme: { primary: '#f97316', secondary: '#fff' } },
-            }}
-          />
+          <AppToaster />
         </ServiceAreaProvider>
         </AuthProvider>
       </BrowserRouter>
