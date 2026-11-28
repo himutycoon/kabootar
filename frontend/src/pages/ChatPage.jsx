@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import { useDesktopWeb } from '../hooks/useDesktopWeb';
 import MessagesLayout from '../components/desktop/MessagesLayout';
 import DealPanel from '../components/DealPanel';
+import { shrinkImage } from '../lib/image';
 
 function activeLabel(isOnline, lastSeenAt) {
   if (isOnline) return null;
@@ -58,6 +59,7 @@ export default function ChatPage() {
   const typingTimer   = useRef(null);
   const isTypingRef   = useRef(false);
   const imageInputRef = useRef(null);
+  const inputRef      = useRef(null);
   const roomId = user?._id && userId ? getRoomId(user._id, userId) : null;
 
   useEffect(() => {
@@ -174,7 +176,7 @@ export default function ChatPage() {
 
   const sendMessage = async (payload = text.trim(), msgType = 'text', amount = null, imageUrl = null, parcelId = null) => {
     if (msgType === 'text' && !payload) return;
-    if (msgType === 'text') { setText(''); isTypingRef.current = false; }
+    if (msgType === 'text') { setText(''); isTypingRef.current = false; inputRef.current?.focus(); }
     const s = getSocket();
     if (s.connected) {
       s.emit('send_message', { senderId: user._id, receiverId: userId, text: payload, type: msgType, amount, imageUrl, parcelId, roomId });
@@ -203,28 +205,47 @@ export default function ChatPage() {
     } catch (err) { toast.error(err.response?.data?.message || 'Could not update. Try again'); }
   };
 
-  const handleImagePick = (e) => {
+  // Photos go to our server (shrunk first); the chat then gets a link to the stored photo
+  const handleImagePick = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) { toast.error('Image must be under 4 MB'); return; }
+    if (!file.type.startsWith('image/')) { toast.error('Choose a photo'); return; }
     setSendingImage(true);
-    const reader = new FileReader();
-    reader.onload = async (ev) => {
-      const dataUrl = ev.target.result;
-      const tempId  = `temp_img_${Date.now()}`;
-      setMessages(prev => [...prev, {
-        _id: tempId, senderId: user._id, type: 'image',
-        imageUrl: dataUrl, text: '[📷 Image]',
-        timestamp: new Date().toISOString(), sending: true,
-      }]);
-      try { await sendMessage('[📷 Image]', 'image', null, dataUrl); }
-      catch {
-        toast.error('Failed to send image');
-        setMessages(prev => prev.filter(m => m._id !== tempId));
-      }
-      finally { setSendingImage(false); e.target.value = ''; }
-    };
-    reader.readAsDataURL(file);
+    const tempId  = `temp_img_${Date.now()}`;
+    const preview = URL.createObjectURL(file);
+    setMessages(prev => [...prev, {
+      _id: tempId, senderId: user._id, type: 'image', imageUrl: preview, text: '',
+      timestamp: new Date().toISOString(), sending: true,
+    }]);
+    try {
+      const small = await shrinkImage(file);
+      const fd = new FormData();
+      fd.append('image', small);
+      const { data } = await api.post(`/chat/${userId}/image`, fd);
+      // The live connection may already have delivered it; don't show it twice
+      setMessages(prev => {
+        const rest = prev.filter(m => m._id !== tempId);
+        return rest.some(m => String(m._id) === String(data.message._id)) ? rest : [...rest, data.message];
+      });
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Couldn't send the photo. Try again");
+      setMessages(prev => prev.filter(m => m._id !== tempId));
+    } finally {
+      URL.revokeObjectURL(preview);
+      setSendingImage(false);
+    }
+  };
+
+  // Capitalise the first letter and the first letter after . ! ? or a new line, only for what was just typed
+  const autoCapitalise = (next, prev) => {
+    if (next.length <= prev.length) return next; // deleting: leave as is
+    const i = next.length - 1;
+    const ch = next[i];
+    if (ch === ch.toUpperCase() || ch === ch.toLowerCase()) return next; // not a letter
+    const before = next.slice(0, i);
+    const startsSentence = before.trim() === '' || /[.!?]\s+$/.test(before) || /\n\s*$/.test(before);
+    return startsSentence ? before + ch.toUpperCase() : next;
   };
 
   const handleKey = (e) => {
@@ -538,12 +559,13 @@ export default function ChatPage() {
           autoCorrect="on"
           enterKeyHint="enter"
           value={text}
-          onChange={e => { setText(e.target.value); emitTyping(); }}
+          ref={inputRef}
+          onChange={e => { setText(prev => autoCapitalise(e.target.value, prev)); emitTyping(); }}
           onKeyDown={handleKey}
         />
 
         {/* Send button */}
-        <button onClick={() => sendMessage()} disabled={!text.trim()}
+        <button onMouseDown={e => e.preventDefault()} onClick={() => sendMessage()} disabled={!text.trim()}
           aria-label="Send message"
           className="w-11 h-11 rounded-full bg-kb-500 hover:bg-kb-600 active:bg-kb-600 disabled:bg-slate-200 disabled:text-slate-400 text-white flex items-center justify-center transition-colors shrink-0">
           <Send size={18} />

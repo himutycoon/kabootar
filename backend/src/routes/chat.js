@@ -6,6 +6,7 @@ const router = express.Router();
 const Message = require('../models/Message');
 const User = require('../models/User');
 const { protect } = require('../middleware/auth');
+const { upload, storeUpload } = require('../utils/upload');
 const { sendPush } = require('../utils/notifications');
 
 // GET /api/chat/conversations
@@ -86,6 +87,37 @@ router.post('/offers/:messageId/respond', protect, async (req, res) => {
     res.json({ message: result.message, parcel: result.parcel || null });
   } catch (err) {
     res.status(500).json({ message: err.message });
+  }
+});
+
+// POST /api/chat/:userId/image — multipart photo; stored on our storage, then sent as an image message
+router.post('/:userId/image', protect, upload.single('image'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ message: 'Choose an image to send' });
+    const to = req.params.userId;
+    if (String(to) === String(req.user._id)) return res.status(400).json({ message: 'Invalid recipient' });
+    if (await isBlockedBetween(req.user._id, to)) return res.status(403).json({ message: "You can't message this user." });
+
+    const imageUrl = await storeUpload(req.file, `chat-images/${req.user._id}`);
+    const message = await Message.create({ senderId: req.user._id, receiverId: to, text: '', type: 'image', imageUrl });
+
+    if (req.io) {
+      const roomId = [req.user._id.toString(), String(to)].sort().join('_');
+      const payload = {
+        _id: message._id, senderId: req.user._id, receiverId: to, text: '', type: 'image',
+        imageUrl, parcelId: null, offerStatus: null, timestamp: message.timestamp,
+      };
+      req.io.to(roomId).emit('receive_message', payload);
+      req.io.to(String(to)).emit('receive_message', payload); // clients ignore a message they already have
+    }
+    sendPush(to, {
+      title: req.user.name,
+      body:  'Sent you a photo',
+      data:  { type: 'message', senderId: String(req.user._id) },
+    });
+    res.status(201).json({ message });
+  } catch (err) {
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 
