@@ -66,6 +66,9 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// One account per email (blank emails are not indexed)
+userSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { email: { $gt: '' } }, name: 'email_unique' });
+
 // Sparse unique index — excludes google_ placeholder phones
 userSchema.index(
   { phone: 1 },

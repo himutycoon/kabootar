@@ -13,6 +13,7 @@ const fa = require.resolve(path.join(ROOT, 'node_modules/firebase-admin'));
 require.cache[fa] = { id: fa, filename: fa, loaded: true, exports: { apps: [1], auth: () => ({ verifyIdToken: async () => decoded }) } };
 stub('src/models/User.js', {
   findOne: async ({ firebaseUid }) => users.get(firebaseUid) || null,
+  exists: async () => null,
   create: async (d) => { const u = { _id: 'u' + users.size, role: 'user', isProfileComplete: true, ...d }; users.set(d.firebaseUid, u); return u; },
   updateOne: async (q, u) => { for (const x of users.values()) if (x._id === q._id) Object.assign(x, u); },
   findByIdAndUpdate: async (id, u) => { for (const x of users.values()) if (x._id === id) Object.assign(x, u); },

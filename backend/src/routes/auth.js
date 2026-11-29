@@ -52,6 +52,15 @@ async function grantAdminIfListed(user, verifiedPhone, verifiedEmail) {
 const generateToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
 
+// Turn a Mongo duplicate-key error into a message a person can act on
+function duplicateMessage(err) {
+  if (err?.code !== 11000) return null;
+  const key = Object.keys(err.keyPattern || err.keyValue || {})[0];
+  if (key === 'phone') return 'This phone number is already registered to another account.';
+  if (key === 'email') return 'This email is already registered to another account.';
+  return 'An account with these details already exists.';
+}
+
 // POST /api/auth/verify
 // Verify Firebase ID token and create/login user
 router.post('/verify', async (req, res) => {
@@ -90,16 +99,33 @@ router.post('/verify', async (req, res) => {
     }
 
     // Find or create user
+    const verifiedEmail = emailVerified && email ? email.trim().toLowerCase() : '';
     let user = await User.findOne({ firebaseUid });
 
+    // The same Firebase-verified phone but a new login id (the Firebase user was recreated, or the
+    // project changed): this is the same person, so reconnect their existing account instead of
+    // trying to create a second one with a phone number that is already taken.
+    if (!user && phone) {
+      user = await User.findOne({ phone });
+      if (user) {
+        await User.updateOne({ _id: user._id }, { firebaseUid });
+        user.firebaseUid = firebaseUid;
+      }
+    }
+
     if (!user) {
-      if (!name) return res.status(400).json({ message: 'Name required for new users', newUser: true });
+      const cleanName = String(name || '').trim().replace(/\s+/g, ' ');
+      if (!cleanName) return res.status(400).json({ message: 'Name required for new users', newUser: true });
+      if (cleanName.length > 60) return res.status(400).json({ message: 'Name is too long (60 characters max)' });
+      if (verifiedEmail && await User.exists({ email: verifiedEmail })) {
+        return res.status(409).json({ message: 'This email is already registered. Sign in with the phone number or Google account you used before.' });
+      }
       // Google users may not have a phone number
       const resolvedPhone = phone || `google_${firebaseUid.slice(0, 10)}`;
-      user = await User.create({ firebaseUid, name, phone: resolvedPhone, email: emailVerified ? email : '' });
-    } else if (emailVerified && email && !user.email) {
-      user.email = email.toLowerCase();
-      await User.updateOne({ _id: user._id }, { email: user.email });
+      user = await User.create({ firebaseUid, name: cleanName, phone: resolvedPhone, email: verifiedEmail });
+    } else if (verifiedEmail && !user.email && !(await User.exists({ email: verifiedEmail, _id: { $ne: user._id } }))) {
+      user.email = verifiedEmail;
+      await User.updateOne({ _id: user._id }, { email: verifiedEmail });
     }
 
     await grantAdminIfListed(user, phone, emailVerified ? email : '');
@@ -122,7 +148,13 @@ router.post('/verify', async (req, res) => {
     });
   } catch (err) {
     console.error('Auth error:', err);
-    res.status(401).json({ message: 'Authentication failed', error: err.message });
+    const dup = duplicateMessage(err);
+    if (dup) return res.status(409).json({ message: dup });
+    // A bad or expired Firebase token is the caller's problem; anything else is ours
+    if (String(err.code || '').startsWith('auth/')) {
+      return res.status(401).json({ message: 'Your sign-in expired. Please request a new code and try again.' });
+    }
+    res.status(500).json({ message: 'We could not sign you in right now. Please try again in a moment.' });
   }
 });
 
@@ -201,7 +233,7 @@ router.patch('/me', protect, async (req, res) => {
     const user = await User.findByIdAndUpdate(req.user._id, updates, { new: true }).select('-reviews');
     res.json({ user });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(duplicateMessage(err) ? 409 : 500).json({ message: duplicateMessage(err) || err.message });
   }
 });
 
@@ -224,7 +256,7 @@ router.post('/me/phone', protect, async (req, res) => {
     ).select('-reviews');
     res.json({ user, message: 'Phone verified and saved' });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(duplicateMessage(err) ? 409 : 500).json({ message: duplicateMessage(err) || err.message });
   }
 });
 
