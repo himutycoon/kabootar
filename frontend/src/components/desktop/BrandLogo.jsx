@@ -3,12 +3,9 @@ import { PLAY_STORE_URL } from '../../lib/links';
 
 export function BrandLogo({ to = '/', size = 32, inverted = false }) {
   return (
-    <Link to={to} className="flex items-center gap-2.5 shrink-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-kb-500">
-      <img src="/brand/logo-64.png" alt="" width={size} height={size}
-        className="rounded-[9px]" style={{ width: size, height: size }} />
-      <span className={`text-[19px] font-bold tracking-[-0.02em] ${inverted ? 'text-white' : 'text-slate-900'}`}>
-        Kabutar
-      </span>
+    <Link to={to} className="flex items-center shrink-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-kb-500" aria-label="Kabutar home">
+      <img src={inverted ? '/brand/wordmark-light.png' : '/brand/wordmark.png'} alt="Kabutar"
+        style={{ height: Math.round(size * 0.95), width: 'auto' }} />
     </Link>
   );
 }

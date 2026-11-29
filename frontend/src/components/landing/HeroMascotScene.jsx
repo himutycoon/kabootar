@@ -16,7 +16,7 @@ const cloud = 'absolute rounded-full bg-gradient-to-b from-white to-[#F4E8DC] sh
 
 export default function HeroMascotScene() {
   return (
-    <div className="relative w-full aspect-[1/0.92]">
+    <div className="relative w-full aspect-[1/0.95]">
       {/* soft clouds (behind the route) */}
       <span aria-hidden="true" className={`${cloud} left-[-3%] bottom-[2%] w-[46%] h-[15%]`} />
       <span aria-hidden="true" className={`${cloud} left-[8%] bottom-[9%] w-[28%] h-[13%]`} />
@@ -25,17 +25,12 @@ export default function HeroMascotScene() {
 
       {/* faint skyline, the route and its two pins */}
       <svg aria-hidden="true" viewBox="0 0 560 515" className="absolute inset-0 w-full h-full">
-        <g fill="#E6E1EC" opacity="0.75">
-          <rect x="52" y="392" width="26" height="74" rx="2" /><rect x="84" y="364" width="30" height="102" rx="2" />
-          <rect x="120" y="402" width="24" height="64" rx="2" /><rect x="150" y="380" width="28" height="86" rx="2" />
-          <rect x="184" y="410" width="22" height="56" rx="2" />
-        </g>
-        <path d="M70 418 C 150 300, 250 372, 332 258 S 452 150, 496 84" fill="none" stroke="#FF9A4D" strokeWidth="2.4" strokeDasharray="6 7" strokeLinecap="round" opacity="0.85" />
-        <Pin x={70} y={414} scale={1.05} />
-        <Pin x={500} y={86} scale={0.95} glow />
+        <path d="M40 446 C 110 470, 150 400, 190 330 S 330 120, 528 66" fill="none" stroke="#FF9A4D" strokeWidth="2.4" strokeDasharray="6 7" strokeLinecap="round" opacity="0.85" />
+        <Pin x={40} y={442} scale={1.05} />
+        <Pin x={528} y={62} scale={0.95} glow />
       </svg>
 
-      <Mascot priority className="absolute inset-x-[-2%] top-[4%]" />
+      <Mascot priority className="absolute inset-x-[11%] top-[1%]" />
     </div>
   );
 }

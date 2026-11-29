@@ -141,9 +141,8 @@ export default function Layout() {
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200"
         style={{ paddingTop: 'env(safe-area-inset-top,0px)' }}>
         <div className="h-14 px-4 flex items-center justify-between">
-          <button type="button" onClick={() => navigate('/app')} className="flex items-center gap-2" aria-label="Kabutar home">
-            <img src="/brand/logo-64.png" alt="" width={30} height={30} className="w-[30px] h-[30px] rounded-lg" />
-            <span className="text-[18px] font-bold tracking-[-0.02em] text-slate-900">Kabutar</span>
+          <button type="button" onClick={() => navigate('/app')} className="flex items-center" aria-label="Kabutar home">
+            <img src="/brand/wordmark.png" alt="Kabutar" className="h-[26px] w-auto" />
           </button>
           {user ? (
             <button type="button" onClick={() => navigate('/profile')} aria-label="Your profile"
