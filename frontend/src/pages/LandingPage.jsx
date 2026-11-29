@@ -12,7 +12,6 @@ import RouteStory from '../components/landing/RouteStory';
 import PhoneMockup from '../components/landing/PhoneMockup';
 import TiltCard from '../components/landing/TiltCard';
 import Reveal from '../components/landing/Reveal';
-import LiveStats from '../components/landing/LiveStats';
 import { startSmoothScroll, scrollToSection } from '../components/landing/smooth';
 
 const NAV = [
@@ -272,8 +271,6 @@ export default function LandingPage() {
           ))}
         </div>
       </section>
-
-      <LiveStats />
 
       {/* ── Scroll story ── */}
       <RouteStory />

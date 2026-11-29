@@ -60,6 +60,7 @@ export default function RouteStory() {
   );
 
   return (
+    <div>
     <section id="story" ref={section} className="scroll-mt-16 relative overflow-hidden bg-gradient-to-b from-white via-[#FFF8F2] to-white border-y border-slate-200">
       <div className={`max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 ${pinned ? 'h-screen flex items-center' : 'py-20'}`}>
         <div className="w-full grid lg:grid-cols-[0.95fr_1.05fr] gap-10 lg:gap-14 items-center">
@@ -106,5 +107,6 @@ export default function RouteStory() {
         <p className={`text-[12px] text-slate-400 text-center ${pinned ? 'absolute bottom-5 inset-x-0' : 'mt-8'}`}>Illustrative route and screens</p>
       </div>
     </section>
+    </div>
   );
 }
