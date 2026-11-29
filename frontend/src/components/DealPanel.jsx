@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, KeyRound, Package, ChevronRight } from 'lucide-react';
+import { Check, KeyRound, Package, ChevronRight, MessageCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
 import OtpVerifyModal from './OtpVerifyModal';
@@ -13,7 +13,7 @@ const stepIndex = { accepted: 1, picked: 2, in_transit: 2, delivered: 3, complet
 // The agreed parcel pinned at the top of a chat: where the order is, and the one
 // thing each person does next. Pickup and delivery are confirmed in person with a
 // one-time code made inside the app, so the code UI lives right here.
-export default function DealPanel({ parcel, meId, onChanged }) {
+export default function DealPanel({ parcel, meId, onChanged, variant = 'chat' }) {
   const navigate = useNavigate();
   const [modal, setModal] = useState(null); // 'pickup' | 'delivery'
   const [busy, setBusy] = useState(false);
@@ -21,7 +21,9 @@ export default function DealPanel({ parcel, meId, onChanged }) {
   const senderId = String(parcel.userId?._id || parcel.userId);
   const iAmSender = senderId === String(meId);
   const current = stepIndex[parcel.status] ?? 1;
-  const partnerName = (iAmSender ? parcel.travelerId : parcel.userId)?.name?.split(' ')[0] || 'them';
+  const partner = iAmSender ? parcel.travelerId : parcel.userId;
+  const partnerName = partner?.name?.split(' ')[0] || 'them';
+  const partnerId = String(partner?._id || '');
 
   const confirmReceipt = async () => {
     setBusy(true);
@@ -67,7 +69,9 @@ export default function DealPanel({ parcel, meId, onChanged }) {
 
   const codeType = parcel.status === 'accepted' ? 'pickup' : 'delivery';
   return (
-    <div className="bg-white border-b border-slate-200 px-4 py-3 shrink-0 max-h-[46dvh] overflow-y-auto">
+    <div className={variant === 'card'
+      ? 'bg-white border border-slate-200 rounded-2xl p-4'
+      : 'bg-white border-b border-slate-200 px-4 py-3 shrink-0 max-h-[46dvh] overflow-y-auto'}>
       <button type="button" onClick={() => navigate('/my-parcels')} className="w-full flex items-center gap-3 text-left">
         <span className="w-9 h-9 rounded-lg bg-kb-50 text-kb-600 flex items-center justify-center shrink-0"><Package size={17} /></span>
         <span className="flex-1 min-w-0">
@@ -101,6 +105,12 @@ export default function DealPanel({ parcel, meId, onChanged }) {
       {parcel.status === 'accepted' && (
         <button type="button" onClick={cancelDeal} disabled={busy} className="mt-3 text-[13px] font-semibold text-slate-500 underline underline-offset-2 disabled:opacity-50">
           Cancel this deal
+        </button>
+      )}
+
+      {variant === 'card' && partnerId && (
+        <button type="button" onClick={() => navigate(`/chat/${partnerId}`)} className="mt-3 w-full h-11 rounded-xl border border-slate-200 bg-white active:bg-slate-50 text-[14px] font-semibold text-slate-800 inline-flex items-center justify-center gap-2">
+          <MessageCircle size={16} /> Chat with {partnerName}
         </button>
       )}
 

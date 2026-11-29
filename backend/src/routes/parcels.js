@@ -72,6 +72,23 @@ router.get('/my', protect, async (req, res) => {
   }
 });
 
+// GET /api/parcels/active — orders underway for me (carrying and sending), for the Profile screen
+router.get('/active', protect, async (req, res) => {
+  try {
+    const { ACTIVE_STATUSES, buildActiveView } = require('../utils/activeDeliveries');
+    const parcels = await Parcel.find({
+      status: { $in: ACTIVE_STATUSES },
+      $or: [{ userId: req.user._id }, { travelerId: req.user._id }],
+    })
+      .populate('userId', 'name maskedPhone rating kycStatus profileImage')
+      .populate('travelerId', 'name maskedPhone rating kycStatus profileImage')
+      .populate('tripId', 'fromCity toCity dates availableWeight transportMode');
+    res.json(buildActiveView(parcels, req.user._id));
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 // POST /api/parcels - Create parcel request
 router.post('/', protect, async (req, res) => {
   try {

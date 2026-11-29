@@ -26,6 +26,8 @@ import { btn } from '../components/desktop/styles';
 import { ListRow, Sheet } from '../components/mobile/ui';
 import { EarningsPanel, RouteAlertsList, NotificationPrefsList } from '../components/ProfileExtras';
 import { useEarnings } from '../hooks/useEarnings';
+import useActiveDeliveries from '../hooks/useActiveDeliveries';
+import ActiveDeliveries from '../components/ActiveDeliveries';
 import { formatPhone, rupees } from '../lib/format';
 import { m } from '../components/mobile/styles';
 
@@ -77,6 +79,8 @@ export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState('trips'); // trips | parcels | settings
   const [sheet, setSheet] = useState(null); // mobile: earnings | alerts | notifications
   const earnings = useEarnings(!!user);
+  const active = useActiveDeliveries(!!user);
+  const activeCount = active.data?.count || 0;
 
   useEffect(() => { refreshUser(); }, []); // eslint-disable-line
 
@@ -370,6 +374,12 @@ export default function ProfilePage() {
         </aside>
 
         <div className="space-y-6 min-w-0">
+          {activeCount > 0 && (
+            <section aria-label="Active deliveries">
+              <h2 className="text-[17px] font-semibold text-slate-900 mb-3">Active deliveries <span className="text-slate-400 font-normal">· {activeCount}</span></h2>
+              <ActiveDeliveries data={active.data} meId={user._id} onChanged={active.reload} />
+            </section>
+          )}
           <Tabs value={activeTab} onChange={setActiveTab}
             items={[{ k: 'trips', label: 'Trips', count: myTrips.length }, { k: 'parcels', label: 'Parcel requests', count: myParcels.length }, { k: 'settings', label: 'Settings' }]} />
 
@@ -518,6 +528,13 @@ export default function ProfilePage() {
         </div>
         <button type="button" onClick={() => setEditing(true)} className={`${m.btnSecondary} w-full mt-4 h-11`}><Pencil size={15} /> Edit profile</button>
       </section>
+
+      {activeCount > 0 && (
+        <section aria-label="Active deliveries">
+          <p className="px-1 mb-2 text-[12px] font-semibold uppercase tracking-wider text-slate-500">Active deliveries · {activeCount}</p>
+          <ActiveDeliveries data={active.data} meId={user._id} onChanged={active.reload} />
+        </section>
+      )}
 
       {completion < 100 && (
         <section className={`${m.card} p-4`}>

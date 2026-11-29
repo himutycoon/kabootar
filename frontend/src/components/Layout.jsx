@@ -3,6 +3,7 @@ import KabutarLoader from './KabutarLoader';
 import { useState, useEffect, Suspense } from 'react';
 import { Home, Compass, MessageCircle, Bell, Plus, Send, Package, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import useActiveDeliveries from '../hooks/useActiveDeliveries';
 import { useAuthGate } from '../hooks/useAuthGate';
 import api from '../lib/api';
 import { getSocket } from '../lib/socket';
@@ -14,6 +15,7 @@ import { Sheet, ListRow } from './mobile/ui';
 
 export default function Layout() {
   const { user } = useAuth();
+  const activeDeliveries = useActiveDeliveries(!!user);
   const navigate  = useNavigate();
   const location  = useLocation();
   const authGate  = useAuthGate();
@@ -145,9 +147,10 @@ export default function Layout() {
           </button>
           {user ? (
             <button type="button" onClick={() => navigate('/profile')} aria-label="Your profile"
-              className={`w-9 h-9 rounded-full overflow-hidden bg-kb-100 flex items-center justify-center ring-2 ${isMe ? 'ring-kb-500' : 'ring-transparent'}`}>
+              className={`relative w-9 h-9 rounded-full bg-kb-100 flex items-center justify-center ring-2 ${isMe ? 'ring-kb-500' : 'ring-transparent'}`}>
+              {activeDeliveries.data?.count > 0 && <span className="absolute -top-0.5 -right-0.5 z-10 w-3 h-3 rounded-full bg-kb-500 border-2 border-white" aria-label="Active deliveries" />}
               {user.profileImage
-                ? <img src={user.profileImage} alt="" className="w-full h-full object-cover" />
+                ? <img src={user.profileImage} alt="" className="w-full h-full object-cover rounded-full" />
                 : <span className="text-kb-700 font-semibold text-sm">{user.name?.[0]?.toUpperCase() || '?'}</span>}
             </button>
           ) : (
