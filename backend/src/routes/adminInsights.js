@@ -24,9 +24,9 @@ router.get('/analytics', adminOnly, async (req, res) => {
     ]);
     const routes = (Model) => Model.aggregate([
       { $match: { createdAt: { $gte: since } } },
-      { $group: { _id: { from: '$fromCity', to: '$toCity' }, count: { $sum: 1 } } },
+      { $group: { _id: { from: '$fromKey', to: '$toKey' }, count: { $sum: 1 }, fromName: { $first: '$fromCity' }, toName: { $first: '$toCity' } } },
       { $sort: { count: -1 } }, { $limit: 5 },
-      { $project: { _id: 0, from: '$_id.from', to: '$_id.to', count: 1 } },
+      { $project: { _id: 0, from: '$fromName', to: '$toName', count: 1 } },
     ]);
 
     const [users, trips, parcels, completed, topTripRoutes, topParcelRoutes, topCities, messages, offers, accepted, speed, referralsJoined, referralsQualified] = await Promise.all([

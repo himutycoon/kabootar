@@ -22,10 +22,10 @@ async function buildFeed() {
   const [trending, trips, parcels, users] = await Promise.all([
     Trip.aggregate([
       { $match: { status: 'active', dates: { $gte: startOfToday } } },
-      { $group: { _id: { from: '$fromCity', to: '$toCity' }, count: { $sum: 1 } } },
+      { $group: { _id: { from: '$fromKey', to: '$toKey' }, count: { $sum: 1 }, fromName: { $first: '$fromCity' }, toName: { $first: '$toCity' } } },
       { $sort: { count: -1 } },
       { $limit: 8 },
-      { $project: { _id: 0, from: '$_id.from', to: '$_id.to', count: 1 } },
+      { $project: { _id: 0, from: '$fromName', to: '$toName', count: 1 } },
     ]),
     // Fetch extra so there is still a full page after hiding a viewer's blocked users
     Trip.find({ status: 'active', dates: { $gte: startOfToday } })

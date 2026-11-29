@@ -5,6 +5,9 @@ const tripSchema = new mongoose.Schema(
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     fromCity: { type: String, required: true, trim: true },
     toCity: { type: String, required: true, trim: true },
+    // Canonical, lower-case city names used for every search and match (see utils/cityKey.js)
+    fromKey: { type: String, default: '', index: false },
+    toKey: { type: String, default: '' },
     // One or more travel dates — lets a regular traveller (daily commuter, etc.)
     // cover several dates in a single post instead of posting once per date.
     dates: {
@@ -46,6 +49,8 @@ tripSchema.virtual('date').get(function () {
 // Keep dates deduped and sorted ascending regardless of how they were submitted.
 // Mongoose 9 removed the `next` callback from middleware — a sync hook just returns.
 tripSchema.pre('validate', function () {
+  if (this.isNew || this.isModified('fromCity') || !this.fromKey) this.fromKey = require('../utils/cityKey').cityKey(this.fromCity);
+  if (this.isNew || this.isModified('toCity') || !this.toKey) this.toKey = require('../utils/cityKey').cityKey(this.toCity);
   if (Array.isArray(this.dates) && this.dates.length) {
     const unique = [...new Set(this.dates.map((d) => new Date(d).getTime()))].filter((t) => !Number.isNaN(t));
     this.dates = unique.sort((a, b) => a - b).map((t) => new Date(t));
@@ -53,5 +58,8 @@ tripSchema.pre('validate', function () {
 });
 
 tripSchema.index({ fromCity: 1, toCity: 1, dates: 1 });
+tripSchema.index({ status: 1, fromKey: 1, toKey: 1, dates: 1 }); // search and matching
+tripSchema.index({ status: 1, createdAt: -1 });                  // home feed
+tripSchema.index({ userId: 1, createdAt: -1 });                  // my trips
 
 module.exports = mongoose.model('Trip', tripSchema);

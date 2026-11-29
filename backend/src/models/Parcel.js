@@ -7,6 +7,8 @@ const parcelSchema = new mongoose.Schema(
     tripId: { type: mongoose.Schema.Types.ObjectId, ref: 'Trip', default: null },
     fromCity: { type: String, required: true, trim: true },
     toCity: { type: String, required: true, trim: true },
+    fromKey: { type: String, default: '' },
+    toKey: { type: String, default: '' },
     weight: { type: Number, required: true, min: 0.1 },
     itemType: {
       type: String,
@@ -44,6 +46,16 @@ const parcelSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+parcelSchema.pre('validate', function () {
+  if (this.isNew || this.isModified('fromCity') || !this.fromKey) this.fromKey = require('../utils/cityKey').cityKey(this.fromCity);
+  if (this.isNew || this.isModified('toCity') || !this.toKey) this.toKey = require('../utils/cityKey').cityKey(this.toCity);
+});
+
 parcelSchema.index({ fromCity: 1, toCity: 1, status: 1 });
+parcelSchema.index({ status: 1, fromKey: 1, toKey: 1, createdAt: -1 }); // search and matching
+parcelSchema.index({ status: 1, createdAt: -1 });                       // home feed
+parcelSchema.index({ tripId: 1, status: 1 });                           // trip capacity
+parcelSchema.index({ userId: 1, createdAt: -1 });                       // my parcels (sender)
+parcelSchema.index({ travelerId: 1, status: 1 });                       // my parcels (traveller)
 
 module.exports = mongoose.model('Parcel', parcelSchema);

@@ -6,88 +6,104 @@ const User = require('../models/User');
 const { protect, optionalAuth } = require('../middleware/auth');
 const { sendToTopic, cityTopic, routeTopic } = require('../utils/notifications');
 const { assertRouteAllowed } = require('../utils/serviceCities');
-const { escapeRegex } = require('../utils/regex');
+const { keyPrefix, pageParams } = require('../utils/search');
+const { cached } = require('../utils/ttlCache');
 const { MAX_DATES, normalizeDates } = require('../utils/tripDates');
 const { notifyRouteAlerts } = require('../utils/routeAlerts');
 
-// GET /api/trips/stats — live counts for the home hero
+// GET /api/trips/stats — live counts for the home hero (cached: public and hit on every page load)
 router.get('/stats', async (req, res) => {
   try {
-    const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
-    const [activeTrips, routes, verifiedUsers] = await Promise.all([
-      Trip.countDocuments({ status: 'active', dates: { $gte: startOfToday } }),
-      Trip.distinct('fromCity', { status: 'active', dates: { $gte: startOfToday } }),
-      User.countDocuments({ kycStatus: 'verified' }),
-    ]);
-    res.json({ activeTrips, activeRoutes: routes.length, verifiedUsers });
+    res.json(await cached('trips:stats', 60 * 1000, async () => {
+      const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+      const [activeTrips, routes, verifiedUsers] = await Promise.all([
+        Trip.countDocuments({ status: 'active', dates: { $gte: startOfToday } }),
+        Trip.distinct('fromKey', { status: 'active', dates: { $gte: startOfToday } }),
+        User.countDocuments({ kycStatus: 'verified' }),
+      ]);
+      return { activeTrips, activeRoutes: routes.filter(Boolean).length, verifiedUsers };
+    }));
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
-// GET /api/trips/trending — top routes by active trip count (used on community home)
+// GET /api/trips/trending — top routes by active trip count; "Delhi" and "New Delhi" count as one route
 router.get('/trending', async (req, res) => {
   try {
-    const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
-    const routes = await Trip.aggregate([
-      { $match: { status: 'active', dates: { $gte: startOfToday } } },
-      { $group: { _id: { from: '$fromCity', to: '$toCity' }, count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 6 },
-      { $project: { _id: 0, from: '$_id.from', to: '$_id.to', count: 1 } },
-    ]);
-    res.json({ routes });
+    res.json(await cached('trips:trending', 60 * 1000, async () => {
+      const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+      const routes = await Trip.aggregate([
+        { $match: { status: 'active', dates: { $gte: startOfToday }, fromKey: { $ne: '' }, toKey: { $ne: '' } } },
+        { $group: { _id: { from: '$fromKey', to: '$toKey' }, count: { $sum: 1 }, from: { $first: '$fromCity' }, to: { $first: '$toCity' } } },
+        { $sort: { count: -1 } },
+        { $limit: 6 },
+        { $project: { _id: 0, from: 1, to: 1, count: 1 } },
+      ]);
+      return { routes };
+    }));
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
-// GET /api/trips — search active trips (requires from or to param; returns empty otherwise)
+// GET /api/trips — search active trips (requires from or to; returns empty otherwise)
+// Soonest departure first. ?page=2 returns the next 30; hasMore says whether there are more.
 router.get('/', optionalAuth, async (req, res) => {
   try {
     const { from, to, date } = req.query;
 
     // Require at least one search param — prevents public listing dumps and spam
-    if (!from && !to) return res.json({ trips: [] });
+    if (!from && !to) return res.json({ trips: [], hasMore: false });
+    const fromQ = from ? keyPrefix(from) : null;
+    const toQ = to ? keyPrefix(to) : null;
+    if ((from && !fromQ) || (to && !toQ)) return res.json({ trips: [], hasMore: false });
 
-    const filter = { status: 'active' };
     const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
-
-    // Hide trips from users this viewer has blocked (and vice-versa)
     const hidden = await hiddenUserIds(req.user);
-    if (hidden.length) filter.userId = { $nin: hidden };
 
-    if (from) filter.fromCity = { $regex: new RegExp(escapeRegex(from), 'i') };
-    if (to)   filter.toCity   = { $regex: new RegExp(escapeRegex(to),   'i') };
-    if (date) {
-      const d    = new Date(date);
-      const next = new Date(date); next.setDate(next.getDate() + 1);
-      // $elemMatch required: without it, Mongo can independently match the $gte
-      // bound against one array element and $lt against another, false-positiving
-      // on a multi-date trip whose actual dates straddle (but don't include) this day
-      filter.dates = { $elemMatch: { $gte: d < startOfToday ? startOfToday : d, $lt: next } };
-    } else {
-      filter.dates = { $gte: startOfToday };
-    }
+    const base = { status: 'active' };
+    if (hidden.length) base.userId = { $nin: hidden };
+    if (fromQ) base.fromKey = fromQ;
+    if (toQ) base.toKey = toQ;
 
-    let trips = await Trip.find(filter)
-      .populate('userId', 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted city createdAt')
-      .sort({ dates: 1 })
-      .limit(50);
+    // Trips with a date in [lo, hi), sorted by that next date rather than by the whole dates array
+    const run = async (lo, hi, { skip, size }) => {
+      const range = hi ? { $gte: lo, $lt: hi } : { $gte: lo };
+      const cond = hi ? { $and: [{ $gte: ['$$this', lo] }, { $lt: ['$$this', hi] }] } : { $gte: ['$$this', lo] };
+      const rows = await Trip.aggregate([
+        { $match: { ...base, dates: { $elemMatch: range } } },
+        { $addFields: { nextDate: { $min: { $filter: { input: '$dates', cond } } } } },
+        { $sort: { nextDate: 1, _id: 1 } },
+        { $skip: skip },
+        { $limit: size + 1 },
+      ]);
+      const hasMore = rows.length > size;
+      const docs = await Trip.populate(rows.slice(0, size).map(r => Trip.hydrate(r)), {
+        path: 'userId', select: 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted city createdAt',
+      });
+      return { trips: docs, hasMore };
+    };
 
-    // No exact match on the requested date → fall back to the same route on
-    // any future date, so a sender still sees travellers they could message
+    const pg = pageParams(req.query);
+    let result;
     let exactDateMatch = true;
-    if (date && trips.length === 0) {
-      exactDateMatch = false;
-      const fallbackFilter = { ...filter, dates: { $gte: startOfToday } };
-      trips = await Trip.find(fallbackFilter)
-        .populate('userId', 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted city createdAt')
-        .sort({ dates: 1 })
-        .limit(50);
+    if (date) {
+      const d = new Date(date);
+      if (Number.isNaN(d.getTime())) return res.status(400).json({ message: 'Invalid date' });
+      const lo = d < startOfToday ? startOfToday : d;
+      const next = new Date(d); next.setDate(next.getDate() + 1);
+      result = await run(lo, next, pg);
+      // No trip on that day -> same route on any future date, so a sender still sees travellers to message
+      if (!result.trips.length && pg.page === 1) {
+        exactDateMatch = false;
+        result = await run(startOfToday, null, pg);
+      }
+    } else {
+      result = await run(startOfToday, null, pg);
     }
 
-    res.json({ trips, exactDateMatch });
+    res.json({ trips: result.trips, hasMore: result.hasMore, page: pg.page, exactDateMatch });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

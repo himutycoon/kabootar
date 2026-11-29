@@ -20,20 +20,21 @@ const MAX_PHOTOS = 3;
 const { promptReviews, completeDelivery } = require('../utils/deliveries');
 const { notify } = require('../utils/notifications');
 const { assertRouteAllowed } = require('../utils/serviceCities');
-const { escapeRegex } = require('../utils/regex');
+const { keyPrefix, pageParams } = require('../utils/search');
 const { getCommittedWeight } = require('../utils/tripCapacity');
 
-// GET /api/parcels — search open parcels (requires from or to; returns empty otherwise)
+// GET /api/parcels — search open parcels (requires from or to; returns empty otherwise). Newest first, ?page=N
 router.get('/', optionalAuth, async (req, res) => {
   try {
     const { from, to, status } = req.query;
 
     // Require at least one search param — prevents public listing dumps
-    if (!from && !to) return res.json({ parcels: [] });
+    if (!from && !to) return res.json({ parcels: [], hasMore: false });
+    const fromQ = from ? keyPrefix(from) : null;
+    const toQ = to ? keyPrefix(to) : null;
+    if ((from && !fromQ) || (to && !toQ)) return res.json({ parcels: [], hasMore: false });
 
-    const filter = {};
-    if (status) filter.status = status;
-    else filter.status = 'open';
+    const filter = { status: status || 'open' };
 
     // Hide parcels from blocked users
     const hidden = await hiddenUserIds(req.user);
@@ -42,16 +43,23 @@ router.get('/', optionalAuth, async (req, res) => {
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     filter.createdAt = { $gte: thirtyDaysAgo };
+    if (fromQ) filter.fromKey = fromQ;
+    if (toQ) filter.toKey = toQ;
 
-    if (from) filter.fromCity = { $regex: new RegExp(escapeRegex(from), 'i') };
-    if (to)   filter.toCity   = { $regex: new RegExp(escapeRegex(to),   'i') };
+    // An open parcel whose "needed by" date has passed can no longer be delivered in time
+    if (filter.status === 'open') {
+      const sod = new Date(); sod.setHours(0, 0, 0, 0);
+      filter.$or = [{ neededBy: null }, { neededBy: { $exists: false } }, { neededBy: { $gte: sod } }];
+    }
 
-    const parcels = await Parcel.find(filter)
+    const { size, skip, page } = pageParams(req.query);
+    const rows = await Parcel.find(filter)
       .populate('userId', 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted')
-      .sort({ createdAt: -1 })
-      .limit(50);
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(skip)
+      .limit(size + 1);
 
-    res.json({ parcels });
+    res.json({ parcels: rows.slice(0, size), hasMore: rows.length > size, page });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

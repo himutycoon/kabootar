@@ -86,6 +86,7 @@ connectDB();
 // Permanently delete accounts whose 3-day deletion grace period has passed.
 // Runs shortly after start-up and then every 6 hours (the keep-alive ping keeps
 // the Render instance awake), so deletion doesn't depend on the user returning.
+setTimeout(() => require('./utils/backfillCityKeys').backfillCityKeys().catch(err => console.error('[cityKeys]', err.message)), 15 * 1000);
 const { purgeDueAccounts } = require('./utils/accountDeletion');
 const runPurge = () => purgeDueAccounts().catch(err => console.error('[accountDeletion]', err.message));
 setTimeout(runPurge, 60 * 1000);

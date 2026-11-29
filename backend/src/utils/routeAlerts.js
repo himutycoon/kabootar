@@ -1,7 +1,7 @@
 const RouteAlert = require('../models/RouteAlert');
 const { notify } = require('./notifications');
 
-const key = (city) => String(city || '').trim().toLowerCase();
+const { cityKey: key } = require('./cityKey');
 
 // Notify everyone with a matching route alert (except the poster).
 // kind: 'trips' when a trip is posted, 'parcels' when a parcel request is posted.
