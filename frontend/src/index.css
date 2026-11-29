@@ -204,3 +204,9 @@
 /* Horizontal carousels: no visible scrollbar on any device */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Landing page: slow orbit around the shield (reverse spin keeps the icons upright) */
+@keyframes orbit-spin { to { transform: rotate(360deg); } }
+.orbit { animation: orbit-spin 48s linear infinite; }
+.orbit-reverse { animation: orbit-spin 48s linear infinite reverse; }
+@media (prefers-reduced-motion: reduce) { .orbit, .orbit-reverse { animation: none; } }

@@ -18,7 +18,7 @@ export default function HeroScene({ fallback }) {
   return (
     <div ref={box} className="relative w-full aspect-[1/0.92]">
       {/* warm glow behind the scene */}
-      <div aria-hidden="true" className="absolute inset-[6%] rounded-full bg-[radial-gradient(circle_at_50%_45%,rgba(255,107,10,0.22),rgba(255,107,10,0)_68%)]" />
+      <div aria-hidden="true" className="absolute inset-[6%] rounded-full bg-[radial-gradient(circle_at_50%_45%,rgba(255,107,10,0.38),rgba(255,138,61,0.14)_45%,rgba(255,107,10,0)_70%)]" />
       <div className={`absolute inset-0 transition-opacity duration-700 ${capable && ready ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
         {fallback}
       </div>
