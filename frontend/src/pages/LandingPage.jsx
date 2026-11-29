@@ -5,7 +5,7 @@ import { ArrowRight, Download, Menu, X, Search, Send, MessageSquare, IdCard, Sta
 import { BrandLogo, PlayStoreBadge } from '../components/desktop/BrandLogo';
 import { PLAY_STORE_URL, SUPPORT_EMAIL } from '../lib/links';
 import HeroScene from '../components/landing/HeroScene';
-import HeroIllustration from '../components/landing/HeroIllustration';
+import Mascot from '../components/landing/Mascot';
 import IndiaMap from '../components/landing/IndiaMap';
 import HowItWorks from '../components/landing/HowItWorks';
 import TrustSection from '../components/landing/TrustSection';
@@ -139,7 +139,7 @@ export default function LandingPage() {
             </div>
           </Reveal>
           <div className="max-w-[580px] w-full mx-auto lg:mx-0">
-            <HeroScene fallback={<HeroIllustration />} />
+            <HeroScene />
           </div>
         </section>
       </div>
@@ -206,6 +206,7 @@ export default function LandingPage() {
       {/* ── About ── */}
       <section id="about" className="scroll-mt-16 max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pb-20 lg:pb-28">
         <Reveal className="relative overflow-hidden rounded-[32px] bg-[#0F1B33] px-6 sm:px-12 py-14 lg:py-16 text-center">
+          <div aria-hidden="true" className="hidden xl:block absolute right-2 bottom-2 w-[250px] pointer-events-none"><Mascot float tilt={false} sizes="250px" /></div>
           <div aria-hidden="true" className="absolute -top-24 left-1/2 -translate-x-1/2 w-[520px] h-[260px] rounded-full bg-[radial-gradient(circle,rgba(255,107,10,0.3),transparent_70%)]" />
           <div className="relative">
             <p className="text-[13px] font-semibold tracking-wide uppercase text-kb-300">About Kabutar</p>

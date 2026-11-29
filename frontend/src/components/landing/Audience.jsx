@@ -4,7 +4,7 @@ import TiltCard from './TiltCard';
 import Reveal from './Reveal';
 import SectionIntro from './SectionIntro';
 import PhoneMockup from './PhoneMockup';
-import HeroIllustration from './HeroIllustration';
+import Mascot from './Mascot';
 
 // ── For senders: warm and light, with the real "find a traveller" screen ──
 const SEND = [
@@ -59,10 +59,9 @@ export function TravellerSection({ onPost }) {
     <section id="travellers" className="scroll-mt-16 relative overflow-hidden bg-gradient-to-br from-[#FF7A1F] via-kb-500 to-[#E85D00]">
       <div aria-hidden="true" className="absolute -right-32 -top-32 w-[520px] h-[520px] rounded-full bg-white/10 blur-2xl" />
       <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28 grid lg:grid-cols-[0.9fr_1.1fr] gap-12 lg:gap-16 items-center">
-        <Reveal className="max-w-[460px] mx-auto w-full">
-          <div className="rounded-[32px] bg-white/95 p-3 shadow-[0_40px_70px_-30px_rgba(120,40,0,0.6)] rotate-[-2deg]">
-            <HeroIllustration />
-          </div>
+        <Reveal className="relative max-w-[520px] mx-auto w-full">
+          <div aria-hidden="true" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[72%] aspect-square rounded-full bg-white/20 blur-2xl" />
+          <Mascot sizes="(min-width: 1024px) 520px, 90vw" />
         </Reveal>
         <div>
           <SectionIntro light eyebrow="For travellers" title="Earn on journeys you're already taking."
