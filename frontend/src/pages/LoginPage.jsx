@@ -241,14 +241,23 @@ export default function LoginPage() {
     isNativeApp ? verifyNative(verificationId, code) : verifyWeb(code);
   };
 
+  const submitCode = (code) => {
+    otpRefs.current.forEach(el => el?.blur());
+    setTimeout(() => (isNativeApp ? verifyNative(verificationId, code) : verifyWeb(code)), 120);
+  };
+
+  // Handles typing one digit, and a whole code arriving at once (keyboard "from messages"
+  // suggestion, SMS autofill or paste), which lands in a single box and is spread across all six.
   const handleOtpChange = (val, idx) => {
-    const digit = val.replace(/\D/g, '').slice(-1);
-    const next  = [...otp]; next[idx] = digit; setOtp(next);
-    if (digit && idx < 5) otpRefs.current[idx + 1]?.focus();
-    else if (digit && idx === 5 && next.every(d => d !== '')) {
-      otpRefs.current[5]?.blur();
-      setTimeout(() => isNativeApp ? verifyNative(verificationId, next.join('')) : verifyWeb(next.join('')), 120);
-    }
+    let digits = val.replace(/\D/g, '');
+    const next = [...otp];
+    if (!digits) { next[idx] = ''; setOtp(next); return; }
+    if (digits.length === 2 && otp[idx]) digits = digits.slice(-1); // typed over a filled box
+    const start = digits.length >= 6 ? 0 : idx;
+    [...digits].slice(0, 6 - start).forEach((d, k) => { next[start + k] = d; });
+    setOtp(next);
+    if (next.every(d => d !== '')) { submitCode(next.join('')); return; }
+    otpRefs.current[Math.min(start + digits.length, 5)]?.focus();
   };
   const handleOtpKey = (e, idx) => {
     if (e.key === 'Backspace' && !otp[idx] && idx > 0) otpRefs.current[idx - 1]?.focus();
@@ -415,8 +424,9 @@ export default function LoginPage() {
                   onChange={e => handleOtpChange(e.target.value, i)}
                   onKeyDown={e => handleOtpKey(e, i)}
                   onFocus={e => e.target.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-                  inputMode="numeric" maxLength={1}
-                  autoComplete={i === 0 ? 'one-time-code' : 'off'}
+                  inputMode="numeric" maxLength={6}
+                  name="otp" pattern="[0-9]*"
+                  autoComplete="one-time-code"
                   autoFocus={i === 0}
                   disabled={loading}
                 />

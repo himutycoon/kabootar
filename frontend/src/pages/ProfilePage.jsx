@@ -428,6 +428,7 @@ export default function ProfilePage() {
                   <DeskSetting icon={Phone} label="Phone number" sub={hasRealPhone ? `${formatPhone(user.phone)} · ${user?.isPhoneVerified ? 'Verified' : 'Not verified yet'}` : 'Not added'} onClick={() => setShowPhoneVerify(true)} />
                   <DeskSetting icon={Shield} label="Identity verification" sub={kyc[0]} onClick={() => navigate('/kyc')} />
                   <DeskSetting icon={Camera} label="Profile photo" sub={hasPhoto ? 'Photo added' : 'No photo yet'} onClick={() => photoRef.current?.click()} />
+                  {user?.role === 'admin' && <DeskSetting icon={Shield} label="Admin panel" sub="Monitor and manage Kabutar" onClick={() => navigate('/admin')} />}
                 </Card>
               </section>
               <section>
@@ -570,6 +571,12 @@ export default function ProfilePage() {
           <ListRow icon={Camera} title="Profile photo" sub={hasPhoto ? 'Photo added' : 'No photo yet'} onClick={() => photoRef.current?.click()} />
         </div>
       </section>
+
+      {user?.role === 'admin' && (
+        <section className={`${m.card} overflow-hidden`}>
+          <ListRow icon={Shield} title="Admin panel" sub="Monitor and manage Kabutar" onClick={() => navigate('/admin')} />
+        </section>
+      )}
 
       {(user?.frequentRoute?.from || user?.frequentRoute?.to) && (
         <section className={`${m.card} p-4`}>

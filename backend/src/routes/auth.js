@@ -23,6 +23,19 @@ const initFirebase = () => {
   }
 };
 
+// Owner accounts: a Firebase-verified phone or email listed in ADMIN_PHONES / ADMIN_EMAILS
+// (comma-separated, set in the server settings) is an admin.
+const csv = (v) => String(v || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+async function grantAdminIfListed(user, verifiedPhone, verifiedEmail) {
+  const listed = (verifiedPhone && csv(process.env.ADMIN_PHONES).includes(String(verifiedPhone).toLowerCase()))
+    || (verifiedEmail && csv(process.env.ADMIN_EMAILS).includes(String(verifiedEmail).toLowerCase()));
+  if (listed && user.role !== 'admin') {
+    user.role = 'admin';
+    await User.updateOne({ _id: user._id }, { role: 'admin' });
+    console.log(`Admin access granted to user ${user._id}`);
+  }
+}
+
 const generateToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
 
@@ -36,13 +49,15 @@ router.post('/verify', async (req, res) => {
   try {
     initFirebase();
 
-    let firebaseUid, phone;
+    let firebaseUid, phone, email = '', emailVerified = false;
 
     // Try real firebase verification
     if (admin.apps.length) {
       const decoded = await admin.auth().verifyIdToken(idToken);
       firebaseUid = decoded.uid;
       phone = decoded.phone_number;
+      email = decoded.email || '';
+      emailVerified = decoded.email_verified === true;
     } else if (process.env.ALLOW_DEV_AUTH !== 'true') {
       // Fail closed: without Firebase we cannot verify who this is, so never log anyone in
       console.error('Firebase Admin is not configured; refusing to authenticate');
@@ -54,6 +69,8 @@ router.post('/verify', async (req, res) => {
         const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
         firebaseUid = payload.user_id || payload.sub || 'dev_uid';
         phone = payload.phone_number || '+910000000000';
+        email = payload.email || '';
+        emailVerified = payload.email_verified === true;
       } else {
         return res.status(400).json({ message: 'Invalid token format' });
       }
@@ -66,8 +83,13 @@ router.post('/verify', async (req, res) => {
       if (!name) return res.status(400).json({ message: 'Name required for new users', newUser: true });
       // Google users may not have a phone number
       const resolvedPhone = phone || `google_${firebaseUid.slice(0, 10)}`;
-      user = await User.create({ firebaseUid, name, phone: resolvedPhone });
+      user = await User.create({ firebaseUid, name, phone: resolvedPhone, email: emailVerified ? email : '' });
+    } else if (emailVerified && email && !user.email) {
+      user.email = email.toLowerCase();
+      await User.updateOne({ _id: user._id }, { email: user.email });
     }
+
+    await grantAdminIfListed(user, phone, emailVerified ? email : '');
 
     // Phone OTP sign-in → phone is already verified by Firebase, mark it
     if (phone && !user.isPhoneVerified) {
@@ -122,6 +144,8 @@ router.post('/profile', async (req, res) => {
 // GET /api/auth/me
 const { protect } = require('../middleware/auth');
 router.get('/me', protect, async (req, res) => {
+  // Phone counts only once verified by OTP; email is only ever stored from a verified Google sign-in
+  await grantAdminIfListed(req.user, req.user.isPhoneVerified ? req.user.phone : '', req.user.email).catch(() => {});
   res.json({ user: req.user });
 });
 

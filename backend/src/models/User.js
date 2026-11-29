@@ -6,6 +6,7 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     // unique enforced via partial index below (excludes google_ placeholders)
     phone: { type: String, required: true },
+    email: { type: String, default: '', lowercase: true, trim: true }, // from Google sign-in
     rating: { type: Number, default: 5.0, min: 1, max: 5 },
     totalRatings: { type: Number, default: 0 },
     ratingSum: { type: Number, default: 0 },

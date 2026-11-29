@@ -3,6 +3,27 @@ const router = express.Router();
 const User = require('../models/User');
 const { protect } = require('../middleware/auth');
 const { adminOnly } = require('../middleware/admin');
+const AdminLog = require('../models/AdminLog');
+
+// Record every change an admin makes (who, what, short detail). Reading is not logged.
+router.use((req, res, next) => {
+  if (req.method !== 'GET') {
+    res.on('finish', () => {
+      if (res.statusCode >= 400 || !req.user) return;
+      const b = req.body || {};
+      const detail = ['reason', 'role', 'status', 'title', 'verified'].filter(k => b[k] !== undefined).map(k => `${k}: ${String(b[k]).slice(0, 80)}`).join(', ');
+      AdminLog.create({
+        adminId: req.user._id,
+        action: `${req.method} ${req.originalUrl.replace(/^\/api\/admin/, '').split('?')[0].replace(/[0-9a-f]{24}/g, ':id')}`,
+        summary: detail || String(req.originalUrl).match(/[0-9a-f]{24}/)?.[0] || '',
+      }).catch(() => {});
+    });
+  }
+  next();
+});
+
+// Insights, system health, activity log and CSV exports
+router.use(require('./adminInsights'));
 
 // POST /api/admin/promote
 // Lets the current user become admin with ADMIN_SECRET. Disabled unless

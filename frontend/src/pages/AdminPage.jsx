@@ -1,15 +1,18 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
+import AdminInsights from '../components/admin/AdminInsights';
+import AdminSystem from '../components/admin/AdminSystem';
+import { Sheet } from '../components/mobile/ui';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 import toast from 'react-hot-toast';
-import { Shield, CheckCircle, XCircle, Users, ChevronLeft, Search, ExternalLink, Clock, Megaphone, Plus, Trash2, Pin, BookOpen, Star, Sparkles, Flag, Upload, MapPin, LayoutDashboard, Ban, ShieldCheck, Package, ArrowUpDown, UserPlus } from 'lucide-react';
+import { Shield, CheckCircle, XCircle, Users, ChevronLeft, Search, ExternalLink, Clock, Megaphone, Plus, Trash2, Pin, BookOpen, Star, Sparkles, Flag, Upload, MapPin, LayoutDashboard, Ban, ShieldCheck, Package, ArrowUpDown, UserPlus, BarChart3, Activity, MoreHorizontal, RefreshCw, LogOut } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { CITIES_BY_STATE, INDIAN_STATES } from '../lib/cities';
 
 // ── Admin guard ───────────────────────────────────────────────────────────────
 export default function AdminPage() {
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, logout } = useAuth();
   const navigate = useNavigate();
   // The cached user in localStorage can carry a stale role (e.g. promoted via DB or by
   // another admin) — re-fetch from the server before deciding whether to show the panel.
@@ -23,20 +26,29 @@ export default function AdminPage() {
   if (!user) return <Navigate to="/login" state={{ from: '/admin' }} replace />;
   if (checking) {
     return (
-      <div className="min-h-screen bg-stone-50 flex items-center justify-center">
-        <p className="text-stone-400 text-sm">Checking admin access…</p>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <p className="text-slate-400 text-sm">Checking admin access…</p>
       </div>
     );
   }
   if (user.role !== 'admin') {
     return (
-      <div className="min-h-screen bg-stone-50 flex items-center justify-center px-4">
-        <div className="card p-8 text-center max-w-sm w-full">
-          <Shield size={40} className="text-stone-300 mx-auto mb-3" />
-          <h2 className="font-bold text-stone-900 mb-1">Admin access required</h2>
-          <p className="text-stone-500 text-sm mb-4">You don't have admin privileges.</p>
+      <div className="min-h-screen bg-canvas font-inter flex items-center justify-center px-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center max-w-sm w-full">
+          <Shield size={36} className="text-slate-300 mx-auto mb-3" />
+          <h2 className="text-[18px] font-semibold text-slate-900">This account is not an admin</h2>
+          <p className="text-slate-500 text-[14px] mt-1">You are signed in as</p>
+          <p className="mt-1 text-[15px] font-semibold text-slate-900">{user.name}</p>
+          <p className="text-[13px] text-slate-500">{[user.phone && !String(user.phone).startsWith('google_') ? user.phone : null, user.email].filter(Boolean).join(' · ') || 'Google account'}</p>
+          <p className="mt-4 text-[13px] text-slate-600 leading-relaxed text-left bg-slate-50 rounded-xl p-3">
+            Admin access is given to the owner's phone number or Google email, which is set once on the server. If this should be your admin account, ask whoever manages the server to add it, then sign out and back in.
+          </p>
           <PromoteForm onPromoted={() => window.location.reload()} />
-          <button onClick={() => navigate('/')} className="btn-secondary w-full mt-3">← Back to app</button>
+          <button onClick={async () => { await logout(); navigate('/login', { state: { from: '/admin' } }); }}
+            className="w-full h-11 mt-3 rounded-xl border border-slate-200 bg-white active:bg-slate-50 text-[14px] font-semibold text-slate-800 inline-flex items-center justify-center gap-2">
+            <LogOut size={15} /> Sign out and use another account
+          </button>
+          <button onClick={() => navigate('/app')} className="w-full h-11 mt-2 text-[14px] font-semibold text-slate-500">Back to the app</button>
         </div>
       </div>
     );
@@ -69,7 +81,7 @@ function PromoteForm({ onPromoted }) {
 
   return (
     <div className="space-y-2">
-      <p className="text-xs text-stone-400">Enter ADMIN_SECRET to promote yourself:</p>
+      <p className="text-xs text-slate-400">Enter ADMIN_SECRET to promote yourself:</p>
       <input
         type="password"
         className="input-field text-sm"
@@ -86,53 +98,114 @@ function PromoteForm({ onPromoted }) {
 }
 
 // ── Main dashboard ────────────────────────────────────────────────────────────
-function AdminDashboard() {
-  const navigate  = useNavigate();
-  const [tab,     setTab]     = useState('overview');
+const NAV = [
+  { k: 'overview',      label: 'Overview',          short: 'Overview', icon: LayoutDashboard },
+  { k: 'insights',      label: 'Insights and reports', short: 'Insights', icon: BarChart3 },
+  { k: 'kyc',           label: 'ID checks',         short: 'ID checks', icon: ShieldCheck, badge: 'kyc' },
+  { k: 'users',         label: 'Users',             short: 'Users', icon: Users },
+  { k: 'listings',      label: 'Trips and parcels', short: 'Listings', icon: Package },
+  { k: 'reports',       label: 'User reports',      short: 'Reports', icon: Flag, badge: 'reports' },
+  { k: 'announcements', label: 'Announcements',     short: 'Alerts', icon: Megaphone },
+  { k: 'posts',         label: 'Posts',             short: 'Posts', icon: BookOpen },
+  { k: 'cities',        label: 'Service cities',    short: 'Cities', icon: MapPin },
+  { k: 'system',        label: 'System and activity', short: 'System', icon: Activity },
+];
+const BOTTOM = ['overview', 'kyc', 'users', 'listings'];
 
+function AdminDashboard() {
+  const navigate = useNavigate();
+  const [tab, setTab] = useState('overview');
+  const [counts, setCounts] = useState({});
+  const [more, setMore] = useState(false);
+  const [version, setVersion] = useState(0); // bump to reload the current section
+
+  useEffect(() => {
+    api.get('/admin/stats').then(r => setCounts({ kyc: r.data.pendingKyc, reports: r.data.pendingReports })).catch(() => {});
+  }, [tab, version]);
+
+  const go = (k) => { setTab(k); setMore(false); window.scrollTo({ top: 0 }); };
+  const current = NAV.find(n => n.k === tab);
+  const badge = (n) => (n.badge && counts[n.badge] > 0 ? counts[n.badge] : null);
 
   return (
-    <div className="min-h-screen bg-stone-50">
-      {/* Header */}
-      <div className="sticky top-0 z-40 bg-white border-b border-stone-100 px-4 py-3 flex items-center gap-3">
-        <button onClick={() => navigate('/')} className="btn-ghost p-1.5 -ml-1.5">
-          <ChevronLeft size={20} />
-        </button>
-        <div className="flex items-center gap-2 flex-1">
-          <Shield size={18} className="text-orange-500" />
-          <span className="font-bold text-stone-900">Admin Panel</span>
+    <div className="min-h-screen bg-canvas font-inter text-slate-900 lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+      {/* Sidebar (desktop) */}
+      <aside className="hidden lg:flex flex-col sticky top-0 h-screen bg-white border-r border-slate-200 p-4 print:hidden">
+        <div className="flex items-center gap-2.5 px-2 py-2">
+          <span className="w-9 h-9 rounded-xl bg-kb-50 text-kb-600 flex items-center justify-center"><Shield size={18} /></span>
+          <div><p className="text-[15px] font-semibold leading-tight">Kabutar admin</p><p className="text-[12px] text-slate-500">Monitor and manage</p></div>
         </div>
+        <nav className="mt-4 space-y-0.5 flex-1 overflow-y-auto" aria-label="Admin sections">
+          {NAV.map(n => (
+            <button key={n.k} type="button" onClick={() => go(n.k)} aria-current={tab === n.k ? 'page' : undefined}
+              className={`w-full h-10 px-3 rounded-lg flex items-center gap-3 text-[14px] font-medium text-left ${tab === n.k ? 'bg-kb-50 text-kb-700' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <n.icon size={17} /> <span className="flex-1">{n.label}</span>
+              {badge(n) && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-kb-500 text-white text-[11px] font-bold leading-5 text-center">{badge(n)}</span>}
+            </button>
+          ))}
+        </nav>
+        <button type="button" onClick={() => navigate('/app')} className="h-10 px-3 rounded-lg flex items-center gap-3 text-[14px] font-medium text-slate-600 hover:bg-slate-50">
+          <ChevronLeft size={17} /> Back to the app
+        </button>
+      </aside>
+
+      <div className="min-w-0">
+        {/* Top bar */}
+        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 print:hidden" style={{ paddingTop: 'env(safe-area-inset-top,0px)' }}>
+          <div className="h-14 px-4 flex items-center gap-2">
+            <button type="button" onClick={() => navigate('/app')} aria-label="Back to the app" className="lg:hidden w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-slate-700 active:bg-slate-100"><ChevronLeft size={21} /></button>
+            <h1 className="flex-1 min-w-0 text-[17px] font-semibold truncate">{current?.label}</h1>
+            <button type="button" onClick={() => setVersion(v => v + 1)} aria-label="Refresh this section" className="w-10 h-10 rounded-full flex items-center justify-center text-slate-600 active:bg-slate-100 hover:bg-slate-100"><RefreshCw size={18} /></button>
+          </div>
+        </header>
+
+        <main className="max-w-5xl mx-auto px-4 py-4 lg:py-6 pb-28 lg:pb-10" key={`${tab}-${version}`}>
+          {tab === 'overview'      && <Overview onNavigate={setTab} />}
+          {tab === 'insights'      && <AdminInsights />}
+          {tab === 'kyc'           && <KycQueue />}
+          {tab === 'users'         && <UserList />}
+          {tab === 'listings'      && <ListingsManager />}
+          {tab === 'reports'       && <ReportsQueue />}
+          {tab === 'announcements' && <AnnouncementsManager />}
+          {tab === 'posts'         && <PostsManager />}
+          {tab === 'cities'        && <CitiesManager />}
+          {tab === 'system'        && <AdminSystem />}
+        </main>
       </div>
 
-      {/* Tabs — horizontally scrollable so it holds up as more sections get added */}
-      <div className="flex gap-1 bg-stone-100 rounded-xl p-1 mx-4 mt-4 overflow-x-auto">
-        {[
-          { k: 'overview',      label: 'Overview', icon: LayoutDashboard },
-          { k: 'kyc',           label: 'KYC',       icon: Clock },
-          { k: 'users',         label: 'Users',     icon: Users },
-          { k: 'listings',      label: 'Listings',  icon: Package },
-          { k: 'reports',       label: 'Reports',   icon: Flag },
-          { k: 'cities',        label: 'Cities',    icon: MapPin },
-          { k: 'announcements', label: 'Alerts',    icon: Megaphone },
-          { k: 'posts',         label: 'Posts',     icon: BookOpen },
-        ].map(({ k, label, icon: TabIcon }) => (
-          <button key={k} onClick={() => setTab(k)}
-            className={`shrink-0 px-3.5 py-2 rounded-lg text-[11px] font-semibold transition-all flex items-center justify-center gap-1 ${tab === k ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500'}`}>
-            {TabIcon && <TabIcon size={12} />} {label}
-          </button>
-        ))}
-      </div>
+      {/* Bottom bar (phones) */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 flex print:hidden" aria-label="Admin sections"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom,0px)' }}>
+        {BOTTOM.map(k => {
+          const n = NAV.find(x => x.k === k);
+          return (
+            <button key={k} type="button" onClick={() => go(k)} aria-current={tab === k ? 'page' : undefined}
+              className={`flex-1 h-16 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold relative ${tab === k ? 'text-kb-600' : 'text-slate-500'}`}>
+              <n.icon size={21} />{n.short}
+              {badge(n) && <span className="absolute top-2 left-1/2 ml-2 min-w-[18px] h-[18px] px-1 rounded-full bg-kb-500 text-white text-[10px] font-bold leading-[18px] text-center">{badge(n)}</span>}
+            </button>
+          );
+        })}
+        <button type="button" onClick={() => setMore(true)} className={`flex-1 h-16 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold ${!BOTTOM.includes(tab) ? 'text-kb-600' : 'text-slate-500'}`}>
+          <MoreHorizontal size={21} />More
+        </button>
+      </nav>
 
-      <div className="px-4 py-4">
-        {tab === 'overview'      && <Overview onNavigate={setTab} />}
-        {tab === 'kyc'           && <KycQueue />}
-        {tab === 'posts'         && <PostsManager />}
-        {tab === 'announcements' && <AnnouncementsManager />}
-        {tab === 'reports'       && <ReportsQueue />}
-        {tab === 'users'         && <UserList />}
-        {tab === 'listings'      && <ListingsManager />}
-        {tab === 'cities'        && <CitiesManager />}
-      </div>
+      {more && (
+        <Sheet title="More" onClose={() => setMore(false)}>
+          <ul className="-mx-1">
+            {NAV.filter(n => !BOTTOM.includes(n.k)).map(n => (
+              <li key={n.k}>
+                <button type="button" onClick={() => go(n.k)} className="w-full h-14 px-2 flex items-center gap-3.5 text-left text-[15px] font-medium text-slate-900 active:bg-slate-50 rounded-xl">
+                  <span className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center"><n.icon size={17} /></span>
+                  <span className="flex-1">{n.label}</span>
+                  {badge(n) && <span className="min-w-[22px] h-[22px] px-1.5 rounded-full bg-kb-500 text-white text-[12px] font-bold leading-[22px] text-center">{badge(n)}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
     </div>
   );
 }
@@ -151,7 +224,7 @@ function Overview({ onNavigate }) {
 
   if (loading) return (
     <div className="grid grid-cols-2 gap-3">
-      {Array.from({ length: 8 }).map((_, i) => <div key={i} className="bg-white border border-stone-200 rounded-2xl h-24 animate-pulse" />)}
+      {Array.from({ length: 8 }).map((_, i) => <div key={i} className="bg-white border border-slate-200 rounded-2xl h-24 animate-pulse" />)}
     </div>
   );
   if (!stats) return null;
@@ -159,9 +232,9 @@ function Overview({ onNavigate }) {
   const cards = [
     { label: 'Total Users',    value: stats.totalUsers,     icon: Users,       grad: 'from-blue-500 to-indigo-500',   tab: 'users' },
     { label: 'KYC Verified',   value: stats.verifiedUsers,  icon: ShieldCheck, grad: 'from-emerald-500 to-teal-500',  tab: 'users' },
-    { label: 'Pending KYC',    value: stats.pendingKyc,     icon: Clock,       grad: 'from-amber-500 to-orange-500',  tab: 'kyc' },
-    { label: 'Banned',         value: stats.bannedUsers,    icon: Ban,         grad: 'from-stone-500 to-stone-700',   tab: 'users' },
-    { label: 'Active Trips',   value: stats.activeTrips,    icon: Sparkles,    grad: 'from-orange-500 to-amber-500',  tab: 'listings' },
+    { label: 'Pending KYC',    value: stats.pendingKyc,     icon: Clock,       grad: 'from-amber-500 to-kb-500',  tab: 'kyc' },
+    { label: 'Banned',         value: stats.bannedUsers,    icon: Ban,         grad: 'from-slate-500 to-slate-700',   tab: 'users' },
+    { label: 'Active Trips',   value: stats.activeTrips,    icon: Sparkles,    grad: 'from-kb-500 to-amber-500',  tab: 'listings' },
     { label: 'Open Parcels',   value: stats.openParcels,    icon: Package,     grad: 'from-sky-500 to-blue-500',      tab: 'listings' },
     { label: 'Pending Reports',value: stats.pendingReports, icon: Flag,        grad: 'from-red-500 to-rose-500',      tab: 'reports' },
     { label: 'Launch Cities',  value: stats.launchCities,   icon: MapPin,      grad: 'from-teal-500 to-emerald-500',  tab: 'cities' },
@@ -191,15 +264,15 @@ function Overview({ onNavigate }) {
         ))}
       </div>
 
-      <div className="bg-white border border-stone-200 rounded-2xl px-4 py-3 flex items-center justify-between text-xs text-stone-500">
+      <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 flex items-center justify-between text-xs text-slate-500">
         <span>{stats.newUsers7d} new signup{stats.newUsers7d !== 1 ? 's' : ''} this week</span>
         <span>{stats.adminCount} admin{stats.adminCount !== 1 ? 's' : ''} · {stats.rejectedKyc} KYC rejected</span>
       </div>
 
       {funnel.length > 0 && (
-        <div className="bg-white border border-stone-200 rounded-2xl p-4">
-          <p className="text-sm font-bold text-stone-900">Funnel</p>
-          <p className="text-[11px] text-stone-400 mt-0.5">How many people reach each step, from our own data</p>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4">
+          <p className="text-sm font-bold text-slate-900">Funnel</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">How many people reach each step, from our own data</p>
           <div className="mt-3 space-y-2.5">
             {funnel.map(([label, n], i) => {
               const pct = f.signedUp ? Math.round((n / f.signedUp) * 100) : 0;
@@ -207,11 +280,11 @@ function Overview({ onNavigate }) {
               return (
                 <div key={label}>
                   <div className="flex items-baseline justify-between text-xs">
-                    <span className="font-semibold text-stone-700">{label}</span>
-                    <span className="text-stone-500"><span className="font-bold text-stone-900">{n}</span> · {pct}%{prev ? <span className="text-stone-400"> ({Math.round((n / prev) * 100)}% of previous)</span> : null}</span>
+                    <span className="font-semibold text-slate-700">{label}</span>
+                    <span className="text-slate-500"><span className="font-bold text-slate-900">{n}</span> · {pct}%{prev ? <span className="text-slate-400"> ({Math.round((n / prev) * 100)}% of previous)</span> : null}</span>
                   </div>
-                  <div className="h-2 bg-stone-100 rounded-full mt-1 overflow-hidden">
-                    <div className="h-full bg-orange-500 rounded-full" style={{ width: `${pct}%` }} />
+                  <div className="h-2 bg-slate-100 rounded-full mt-1 overflow-hidden">
+                    <div className="h-full bg-kb-500 rounded-full" style={{ width: `${pct}%` }} />
                   </div>
                 </div>
               );
@@ -274,29 +347,29 @@ function KycQueue() {
   if (!users.length) return (
     <div className="card p-10 text-center">
       <CheckCircle size={36} className="text-emerald-400 mx-auto mb-3" />
-      <p className="font-semibold text-stone-700">All clear!</p>
-      <p className="text-stone-400 text-sm mt-1">No pending KYC submissions.</p>
+      <p className="font-semibold text-slate-700">All clear!</p>
+      <p className="text-slate-400 text-sm mt-1">No pending KYC submissions.</p>
     </div>
   );
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-stone-500 font-semibold">{users.length} pending submission{users.length !== 1 ? 's' : ''}</p>
+      <p className="text-xs text-slate-500 font-semibold">{users.length} pending submission{users.length !== 1 ? 's' : ''}</p>
 
       {users.map(u => (
         <div key={u._id} className="card p-4 space-y-4">
           {/* User identity */}
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full overflow-hidden bg-orange-50 border-2 border-orange-100 flex items-center justify-center font-bold text-orange-500 shrink-0">
+            <div className="w-12 h-12 rounded-full overflow-hidden bg-kb-50 border-2 border-kb-100 flex items-center justify-center font-bold text-kb-500 shrink-0">
               {u.profileImage
                 ? <img src={u.profileImage} alt={u.name} className="w-full h-full object-cover" />
                 : u.name?.[0]?.toUpperCase()}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-stone-900">{u.name}</p>
-              <p className="text-xs text-stone-500">{u.phone}</p>
+              <p className="font-semibold text-slate-900">{u.name}</p>
+              <p className="text-xs text-slate-500">{u.phone}</p>
               {u.kycSubmittedAt && (
-                <p className="text-[11px] text-stone-400 mt-0.5">
+                <p className="text-[11px] text-slate-400 mt-0.5">
                   Submitted {formatDistanceToNow(new Date(u.kycSubmittedAt), { addSuffix: true })}
                 </p>
               )}
@@ -359,7 +432,7 @@ function KycQueue() {
 
 function DocThumb({ label, url }) {
   if (!url) return (
-    <div className="rounded-xl bg-stone-50 border border-stone-100 flex items-center justify-center h-28 text-stone-300 text-xs text-center p-2">
+    <div className="rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center h-28 text-slate-300 text-xs text-center p-2">
       No {label}
     </div>
   );
@@ -368,13 +441,13 @@ function DocThumb({ label, url }) {
 
   return (
     <div className="space-y-1">
-      <p className="text-[11px] text-stone-400 font-semibold">{label}</p>
+      <p className="text-[11px] text-slate-400 font-semibold">{label}</p>
       {isImage ? (
         <a href={url} target="_blank" rel="noreferrer" className="block">
           <img
             src={url}
             alt={label}
-            className="w-full h-28 object-cover rounded-xl border border-stone-100 hover:opacity-90 transition-opacity"
+            className="w-full h-28 object-cover rounded-xl border border-slate-100 hover:opacity-90 transition-opacity"
           />
         </a>
       ) : (
@@ -382,7 +455,7 @@ function DocThumb({ label, url }) {
           href={url}
           target="_blank"
           rel="noreferrer"
-          className="flex items-center justify-center gap-2 h-28 rounded-xl border border-stone-100 bg-stone-50 text-orange-500 text-xs font-semibold hover:bg-orange-50 transition-colors"
+          className="flex items-center justify-center gap-2 h-28 rounded-xl border border-slate-100 bg-slate-50 text-kb-500 text-xs font-semibold hover:bg-kb-50 transition-colors"
         >
           <ExternalLink size={14} /> View PDF
         </a>
@@ -456,20 +529,20 @@ function PostsManager() {
     <div className="space-y-5">
       {/* Seed button */}
       <button onClick={seed} disabled={seeding}
-        className="w-full py-2.5 rounded-xl border-2 border-dashed border-orange-200 text-orange-500 text-sm font-bold flex items-center justify-center gap-2 active:scale-98 transition-all">
+        className="w-full py-2.5 rounded-xl border-2 border-dashed border-kb-200 text-kb-500 text-sm font-bold flex items-center justify-center gap-2 active:scale-98 transition-all">
         <Sparkles size={14} /> {seeding ? 'Seeding…' : 'Seed 3 Sample Posts (first time only)'}
       </button>
 
       {/* Create form */}
-      <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-3">
-        <h3 className="font-bold text-stone-900 text-sm flex items-center gap-2"><Plus size={14} /> New Post</h3>
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+        <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2"><Plus size={14} /> New Post</h3>
 
         <div className="flex gap-2">
           <input className="input-field w-14 text-center text-xl" placeholder="🕊️" value={form.emoji}
             onChange={e => setForm(f => ({ ...f, emoji: e.target.value }))} />
-          <label className="flex items-center gap-2 text-xs font-semibold text-stone-600 cursor-pointer bg-stone-50 border border-stone-200 rounded-xl px-3">
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer bg-slate-50 border border-slate-200 rounded-xl px-3">
             <input type="checkbox" checked={form.featured} onChange={e => setForm(f => ({ ...f, featured: e.target.checked }))} />
-            <Star size={12} className="text-orange-400" /> Story
+            <Star size={12} className="text-kb-300" /> Story
           </label>
         </div>
 
@@ -479,9 +552,9 @@ function PostsManager() {
           value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))} />
         {/* Image — upload directly OR paste URL */}
         <div className="space-y-1.5">
-          <label className={`flex flex-col items-center gap-2 border-2 border-dashed rounded-xl py-3 cursor-pointer transition-all ${uploadingImg ? 'border-stone-200 opacity-60' : 'border-orange-200 hover:border-orange-400'}`}>
+          <label className={`flex flex-col items-center gap-2 border-2 border-dashed rounded-xl py-3 cursor-pointer transition-all ${uploadingImg ? 'border-slate-200 opacity-60' : 'border-kb-200 hover:border-kb-300'}`}>
             {uploadingImg ? (
-              <span className="text-xs text-stone-400">Uploading…</span>
+              <span className="text-xs text-slate-400">Uploading…</span>
             ) : form.image ? (
               <div className="w-full px-2">
                 <img src={form.image} alt="" className="w-full h-24 object-cover rounded-lg" />
@@ -489,8 +562,8 @@ function PostsManager() {
               </div>
             ) : (
               <>
-                <Upload size={18} className="text-orange-400" />
-                <span className="text-xs text-stone-500">Upload image (optional)</span>
+                <Upload size={18} className="text-kb-300" />
+                <span className="text-xs text-slate-500">Upload image (optional)</span>
               </>
             )}
             <input type="file" accept="image/*" className="hidden" disabled={uploadingImg}
@@ -531,37 +604,37 @@ function PostsManager() {
 
       {/* Existing posts */}
       {loading ? (
-        <div className="text-center text-stone-400 text-sm py-8">Loading…</div>
+        <div className="text-center text-slate-400 text-sm py-8">Loading…</div>
       ) : posts.length === 0 ? (
-        <div className="text-center text-stone-400 text-sm py-8 bg-white rounded-2xl border border-stone-100">
+        <div className="text-center text-slate-400 text-sm py-8 bg-white rounded-2xl border border-slate-100">
           No posts yet — seed the samples or create one above
         </div>
       ) : (
         <div className="space-y-2">
           {posts.map(p => (
-            <div key={p._id} className={`bg-white border rounded-2xl px-4 py-3 ${!p.active ? 'opacity-50 border-stone-100' : 'border-stone-200'}`}>
+            <div key={p._id} className={`bg-white border rounded-2xl px-4 py-3 ${!p.active ? 'opacity-50 border-slate-100' : 'border-slate-200'}`}>
               <div className="flex items-start gap-3">
                 <span className="text-2xl shrink-0">{p.emoji}</span>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-sm font-bold text-stone-900 truncate">{p.title}</p>
-                    {p.featured && <span className="text-[9px] bg-orange-500 text-white px-1.5 py-0.5 rounded-full font-bold">STORY</span>}
-                    <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${p.active ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-500'}`}>
+                    <p className="text-sm font-bold text-slate-900 truncate">{p.title}</p>
+                    {p.featured && <span className="text-[9px] bg-kb-500 text-white px-1.5 py-0.5 rounded-full font-bold">STORY</span>}
+                    <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${p.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
                       {p.active ? 'Live' : 'Off'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-stone-400 mt-0.5">
+                  <p className="text-[11px] text-slate-400 mt-0.5">
                     ❤️ {p.likes?.length || 0} · 💬 {p.comments?.length || 0}
                     {p.stats?.route && ` · ${p.stats.route}`}
                   </p>
                 </div>
                 <div className="flex flex-col gap-1 shrink-0">
                   <button onClick={() => toggleFeatured(p._id, !p.featured)}
-                    className={`text-[10px] font-bold px-2 py-1 rounded-lg ${p.featured ? 'bg-orange-100 text-orange-600' : 'bg-stone-100 text-stone-500'}`}>
+                    className={`text-[10px] font-bold px-2 py-1 rounded-lg ${p.featured ? 'bg-kb-100 text-kb-600' : 'bg-slate-100 text-slate-500'}`}>
                     {p.featured ? '★ Story' : '☆ Story'}
                   </button>
                   <button onClick={() => toggleActive(p._id, !p.active)}
-                    className={`text-[10px] font-bold px-2 py-1 rounded-lg ${p.active ? 'bg-stone-200 text-stone-600' : 'bg-emerald-500 text-white'}`}>
+                    className={`text-[10px] font-bold px-2 py-1 rounded-lg ${p.active ? 'bg-slate-200 text-slate-600' : 'bg-emerald-500 text-white'}`}>
                     {p.active ? 'Hide' : 'Show'}
                   </button>
                   <button onClick={() => remove(p._id)} className="text-[10px] font-bold px-2 py-1 rounded-lg bg-red-100 text-red-500">
@@ -611,26 +684,26 @@ function ReportsQueue() {
       <div className="flex gap-1.5">
         {['pending', 'reviewed', 'resolved', 'all'].map(s => (
           <button key={s} onClick={() => setFilter(s)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all ${filter === s ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-500'}`}>
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all ${filter === s ? 'bg-kb-500 text-white' : 'bg-slate-100 text-slate-500'}`}>
             {s}
           </button>
         ))}
       </div>
 
       {loading ? (
-        <div className="text-center text-stone-400 text-sm py-8">Loading…</div>
+        <div className="text-center text-slate-400 text-sm py-8">Loading…</div>
       ) : reports.length === 0 ? (
-        <div className="text-center text-stone-400 text-sm py-8 bg-white rounded-2xl border border-stone-100">
+        <div className="text-center text-slate-400 text-sm py-8 bg-white rounded-2xl border border-slate-100">
           No {filter} reports
         </div>
       ) : (
         <div className="space-y-3">
           {reports.map(r => (
-            <div key={r._id} className="bg-white border border-stone-200 rounded-2xl p-4 space-y-3">
+            <div key={r._id} className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-black text-stone-800">
+                    <span className="text-xs font-black text-slate-800">
                       {r.reporter?.name} → {r.reportedUser?.name}
                     </span>
                     <span className="text-[10px] font-bold bg-amber-50 text-amber-600 px-2 py-0.5 rounded-full">
@@ -641,9 +714,9 @@ function ReportsQueue() {
                     </span>
                   </div>
                   {r.description && (
-                    <p className="text-xs text-stone-500 mt-1 leading-relaxed">{r.description}</p>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">{r.description}</p>
                   )}
-                  <p className="text-[10px] text-stone-400 mt-1">{format(new Date(r.createdAt), 'dd MMM yyyy · h:mm a')}</p>
+                  <p className="text-[10px] text-slate-400 mt-1">{format(new Date(r.createdAt), 'dd MMM yyyy · h:mm a')}</p>
                 </div>
               </div>
               <div className="flex gap-2">
@@ -670,7 +743,7 @@ function ReportsQueue() {
 
 // ── Announcements Manager ─────────────────────────────────────────────────────
 const ANNOUNCE_TYPES = ['info', 'warning', 'alert', 'feature'];
-const TYPE_COLOR = { info: 'bg-blue-50 border-blue-200', warning: 'bg-amber-50 border-amber-200', alert: 'bg-red-50 border-red-200', feature: 'bg-orange-50 border-orange-200' };
+const TYPE_COLOR = { info: 'bg-blue-50 border-blue-200', warning: 'bg-amber-50 border-amber-200', alert: 'bg-red-50 border-red-200', feature: 'bg-kb-50 border-kb-200' };
 
 // ── Push broadcast — sends a real push + in-app notification, unlike a banner Announcement
 function BroadcastTool() {
@@ -692,14 +765,14 @@ function BroadcastTool() {
   };
 
   return (
-    <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-3">
+    <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
       <button onClick={() => setOpen(v => !v)} className="w-full flex items-center justify-between">
-        <h3 className="font-bold text-stone-900 text-sm flex items-center gap-2"><Megaphone size={14} className="text-orange-500" /> Push Broadcast</h3>
-        <span className="text-stone-300 text-xs">{open ? '▲' : '▼'}</span>
+        <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2"><Megaphone size={14} className="text-kb-500" /> Push Broadcast</h3>
+        <span className="text-slate-300 text-xs">{open ? '▲' : '▼'}</span>
       </button>
       {open && (
         <div className="space-y-2 animate-fade-in">
-          <p className="text-[11px] text-stone-400">Sends a real push notification + in-app inbox message immediately — different from an Announcement banner.</p>
+          <p className="text-[11px] text-slate-400">Sends a real push notification + in-app inbox message immediately — different from an Announcement banner.</p>
           <input className="input-field w-full text-sm" placeholder="Title" value={form.title}
             onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
           <textarea className="input-field w-full text-sm resize-none" rows={2} placeholder="Message"
@@ -765,8 +838,8 @@ function AnnouncementsManager() {
       <BroadcastTool />
 
       {/* Create form */}
-      <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-3">
-        <h3 className="font-bold text-stone-900 text-sm flex items-center gap-2"><Plus size={14} /> New Announcement</h3>
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+        <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2"><Plus size={14} /> New Announcement</h3>
         <div className="flex gap-2">
           <input className="input-field w-14 text-center text-lg" placeholder="📢" value={form.icon}
             onChange={e => setForm(f => ({ ...f, icon: e.target.value }))} />
@@ -780,7 +853,7 @@ function AnnouncementsManager() {
         <textarea className="input-field w-full text-sm resize-none" rows={3} placeholder="Body text…"
           value={form.body} onChange={e => setForm(f => ({ ...f, body: e.target.value }))} />
         <div className="flex gap-3 items-center">
-          <label className="flex items-center gap-2 text-xs font-semibold text-stone-600 cursor-pointer">
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
             <input type="checkbox" checked={form.pinned} onChange={e => setForm(f => ({ ...f, pinned: e.target.checked }))} />
             <Pin size={12} /> Pinned
           </label>
@@ -794,28 +867,28 @@ function AnnouncementsManager() {
 
       {/* Existing announcements */}
       {loading ? (
-        <div className="text-center text-stone-400 text-sm py-8">Loading…</div>
+        <div className="text-center text-slate-400 text-sm py-8">Loading…</div>
       ) : items.length === 0 ? (
-        <div className="text-center text-stone-400 text-sm py-8 bg-white rounded-2xl border border-stone-100">No announcements yet</div>
+        <div className="text-center text-slate-400 text-sm py-8 bg-white rounded-2xl border border-slate-100">No announcements yet</div>
       ) : (
         <div className="space-y-2">
           {items.map(a => (
-            <div key={a._id} className={`border rounded-2xl px-4 py-3 flex gap-3 items-start ${TYPE_COLOR[a.type] || 'bg-stone-50 border-stone-100'} ${!a.active ? 'opacity-50' : ''}`}>
+            <div key={a._id} className={`border rounded-2xl px-4 py-3 flex gap-3 items-start ${TYPE_COLOR[a.type] || 'bg-slate-50 border-slate-100'} ${!a.active ? 'opacity-50' : ''}`}>
               <span className="text-xl shrink-0">{a.icon}</span>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <p className="text-sm font-bold text-stone-900">{a.title}</p>
-                  {a.pinned && <span className="text-[9px] bg-orange-500 text-white px-1.5 py-0.5 rounded-full font-bold uppercase">Pinned</span>}
-                  <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold uppercase ${a.active ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-500'}`}>
+                  <p className="text-sm font-bold text-slate-900">{a.title}</p>
+                  {a.pinned && <span className="text-[9px] bg-kb-500 text-white px-1.5 py-0.5 rounded-full font-bold uppercase">Pinned</span>}
+                  <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold uppercase ${a.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
                     {a.active ? 'Live' : 'Off'}
                   </span>
                 </div>
-                <p className="text-xs text-stone-500 mt-0.5 line-clamp-2">{a.body}</p>
-                <p className="text-[10px] text-stone-400 mt-1">{format(new Date(a.createdAt), 'dd MMM yyyy')}</p>
+                <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{a.body}</p>
+                <p className="text-[10px] text-slate-400 mt-1">{format(new Date(a.createdAt), 'dd MMM yyyy')}</p>
               </div>
               <div className="flex flex-col gap-1.5 shrink-0">
                 <button onClick={() => toggle(a._id, !a.active)}
-                  className={`text-[10px] font-bold px-2 py-1 rounded-lg ${a.active ? 'bg-stone-200 text-stone-600' : 'bg-emerald-500 text-white'}`}>
+                  className={`text-[10px] font-bold px-2 py-1 rounded-lg ${a.active ? 'bg-slate-200 text-slate-600' : 'bg-emerald-500 text-white'}`}>
                   {a.active ? 'Hide' : 'Show'}
                 </button>
                 <button onClick={() => remove(a._id)} className="text-[10px] font-bold px-2 py-1 rounded-lg bg-red-100 text-red-500">
@@ -875,9 +948,9 @@ function CitiesManager() {
   return (
     <div className="space-y-5">
       {/* Create form — state → city dropdowns, sourced from the app's built-in city/state list */}
-      <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-3">
-        <h3 className="font-bold text-stone-900 text-sm flex items-center gap-2"><Plus size={14} /> Add Launch City</h3>
-        <p className="text-xs text-stone-400">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+        <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2"><Plus size={14} /> Add Launch City</h3>
+        <p className="text-xs text-slate-400">
           {items.length === 0
             ? 'No cities configured — the app is unrestricted, anyone can post between any city.'
             : 'Trip & parcel posting is restricted to routes where BOTH cities are on this list.'}
@@ -900,20 +973,20 @@ function CitiesManager() {
       </div>
 
       {/* Reference: the full city/state list built into the app (source for the dropdowns above) */}
-      <details className="bg-white border border-stone-200 rounded-2xl p-4">
-        <summary className="font-bold text-stone-900 text-sm cursor-pointer select-none">
+      <details className="bg-white border border-slate-200 rounded-2xl p-4">
+        <summary className="font-bold text-slate-900 text-sm cursor-pointer select-none">
           📖 Browse all {Object.values(CITIES_BY_STATE).flat().length} cities the app knows ({INDIAN_STATES.length} states)
         </summary>
         <div className="mt-3 space-y-3 max-h-72 overflow-y-auto pr-1">
           {INDIAN_STATES.map(state => (
             <div key={state}>
-              <p className="text-[10px] font-black text-stone-400 uppercase tracking-wide mb-1">{state}</p>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wide mb-1">{state}</p>
               <div className="flex flex-wrap gap-1.5">
                 {CITIES_BY_STATE[state].map(c => (
                   <span key={c} className={`text-[11px] px-2 py-0.5 rounded-full border ${
                     addedCities.has(c.toLowerCase())
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-700 font-semibold'
-                      : 'bg-stone-50 border-stone-100 text-stone-500'
+                      : 'bg-slate-50 border-slate-100 text-slate-500'
                   }`}>
                     {c}
                   </span>
@@ -926,19 +999,19 @@ function CitiesManager() {
 
       {/* Existing cities, grouped by state */}
       {loading ? (
-        <div className="text-center text-stone-400 text-sm py-8">Loading…</div>
+        <div className="text-center text-slate-400 text-sm py-8">Loading…</div>
       ) : items.length === 0 ? (
-        <div className="text-center text-stone-400 text-sm py-8 bg-white rounded-2xl border border-stone-100">
+        <div className="text-center text-slate-400 text-sm py-8 bg-white rounded-2xl border border-slate-100">
           No launch cities yet — app is open everywhere
         </div>
       ) : (
         <div className="space-y-4">
           {Object.entries(byState).map(([state, cities]) => (
             <div key={state}>
-              <p className="text-[10px] font-black text-stone-400 uppercase tracking-wide mb-1.5">{state}</p>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wide mb-1.5">{state}</p>
               <div className="flex flex-wrap gap-2">
                 {cities.map(c => (
-                  <span key={c._id} className="flex items-center gap-1.5 bg-white border border-stone-200 rounded-full pl-3 pr-1.5 py-1 text-xs font-semibold text-stone-700">
+                  <span key={c._id} className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-full pl-3 pr-1.5 py-1 text-xs font-semibold text-slate-700">
                     {c.city}
                     <button onClick={() => remove(c._id, c.city)}
                       className="w-5 h-5 rounded-full hover:bg-red-100 text-red-400 flex items-center justify-center">
@@ -990,13 +1063,13 @@ function ListingsManager() {
 
   return (
     <div className="space-y-3">
-      <div className="flex gap-1 bg-stone-100 rounded-xl p-1">
+      <div className="flex gap-1 bg-slate-100 rounded-xl p-1">
         <button onClick={() => switchKind('trips')}
-          className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${kind === 'trips' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500'}`}>
+          className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${kind === 'trips' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>
           ✈️ Trips
         </button>
         <button onClick={() => switchKind('parcels')}
-          className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${kind === 'parcels' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500'}`}>
+          className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${kind === 'parcels' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>
           📦 Parcels
         </button>
       </div>
@@ -1004,28 +1077,28 @@ function ListingsManager() {
       <div className="flex gap-1.5 overflow-x-auto pb-0.5">
         {statuses.map(s => (
           <button key={s} onClick={() => setStatus(s)}
-            className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize transition-all ${status === s ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-500'}`}>
+            className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize transition-all ${status === s ? 'bg-kb-500 text-white' : 'bg-slate-100 text-slate-500'}`}>
             {s.replace('_', ' ')}
           </button>
         ))}
       </div>
 
-      <p className="text-xs text-stone-400">{meta.total} {kind}</p>
+      <p className="text-xs text-slate-400">{meta.total} {kind}</p>
 
       {loading ? (
-        <div className="space-y-2">{[1,2,3].map(i => <div key={i} className="bg-white border border-stone-200 rounded-2xl p-3 animate-pulse h-16" />)}</div>
+        <div className="space-y-2">{[1,2,3].map(i => <div key={i} className="bg-white border border-slate-200 rounded-2xl p-3 animate-pulse h-16" />)}</div>
       ) : items.length === 0 ? (
-        <div className="text-center text-stone-400 text-sm py-8 bg-white rounded-2xl border border-stone-100">No {kind} match this filter</div>
+        <div className="text-center text-slate-400 text-sm py-8 bg-white rounded-2xl border border-slate-100">No {kind} match this filter</div>
       ) : (
         <div className="space-y-2">
           {items.map(item => (
-            <div key={item._id} className="bg-white border border-stone-200 rounded-2xl px-4 py-3 flex items-center gap-3">
+            <div key={item._id} className="bg-white border border-slate-200 rounded-2xl px-4 py-3 flex items-center gap-3">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-sm font-bold text-stone-900 truncate">{item.fromCity} → {item.toCity}</span>
-                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-stone-100 text-stone-500 capitalize">{item.status?.replace('_', ' ')}</span>
+                  <span className="text-sm font-bold text-slate-900 truncate">{item.fromCity} → {item.toCity}</span>
+                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 capitalize">{item.status?.replace('_', ' ')}</span>
                 </div>
-                <p className="text-[11px] text-stone-400 mt-0.5 truncate">
+                <p className="text-[11px] text-slate-400 mt-0.5 truncate">
                   {item.userId?.name || 'Unknown'} · {item.userId?.phone || ''}
                   {kind === 'trips' ? ` · ${item.transportMode}` : ` · ${item.itemType}, ${item.weight}kg`}
                   {item.createdAt && ` · ${format(new Date(item.createdAt), 'dd MMM yy')}`}
@@ -1036,9 +1109,9 @@ function ListingsManager() {
                       <a href={`https://enquiry.indianrail.gov.in/mntes/?pnr=${item.pnrNumber}`} target="_blank" rel="noopener noreferrer"
                         className="font-mono font-semibold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded inline-flex items-center gap-1">PNR {item.pnrNumber} <ExternalLink size={10} /></a>
                     )}
-                    {item.trainNumber && <span className="font-mono font-semibold text-stone-600 bg-stone-100 px-1.5 py-0.5 rounded">Train {item.trainNumber}</span>}
-                    {item.flightNumber && <span className="font-mono font-semibold text-stone-600 bg-stone-100 px-1.5 py-0.5 rounded">Flight {item.flightNumber}</span>}
-                    {item.dates?.[0] && <span className="text-stone-500">Travels {item.dates.map(d => format(new Date(d), 'dd MMM')).join(', ')}</span>}
+                    {item.trainNumber && <span className="font-mono font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">Train {item.trainNumber}</span>}
+                    {item.flightNumber && <span className="font-mono font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">Flight {item.flightNumber}</span>}
+                    {item.dates?.[0] && <span className="text-slate-500">Travels {item.dates.map(d => format(new Date(d), 'dd MMM')).join(', ')}</span>}
                   </div>
                 )}
               </div>
@@ -1054,7 +1127,7 @@ function ListingsManager() {
       {meta.pages > 1 && (
         <div className="flex gap-2 justify-center pt-2">
           <button onClick={() => load(page - 1)} disabled={page <= 1 || loading} className="btn-secondary px-4 text-sm disabled:opacity-40">← Prev</button>
-          <span className="flex items-center text-xs text-stone-500">Page {page} of {meta.pages}</span>
+          <span className="flex items-center text-xs text-slate-500">Page {page} of {meta.pages}</span>
           <button onClick={() => load(page + 1)} disabled={page >= meta.pages || loading} className="btn-secondary px-4 text-sm disabled:opacity-40">Next →</button>
         </div>
       )}
@@ -1064,7 +1137,7 @@ function ListingsManager() {
 
 // ── All users list ────────────────────────────────────────────────────────────
 const KYC_BADGE = {
-  none:     { cls: 'bg-stone-100 text-stone-500',   label: 'Unverified' },
+  none:     { cls: 'bg-slate-100 text-slate-500',   label: 'Unverified' },
   pending:  { cls: 'bg-amber-100 text-amber-700',   label: '⏳ Pending' },
   verified: { cls: 'bg-emerald-100 text-emerald-700', label: '✓ Verified' },
   rejected: { cls: 'bg-red-100 text-red-600',       label: '✗ Rejected' },
@@ -1136,37 +1209,37 @@ function UserCard({ u, currentUserId, onUpdate }) {
   };
 
   return (
-    <div className={`bg-white border rounded-2xl overflow-hidden ${u.banned ? 'border-red-200' : 'border-stone-200'}`}>
+    <div className={`bg-white border rounded-2xl overflow-hidden ${u.banned ? 'border-red-200' : 'border-slate-200'}`}>
       {/* Compact row — always visible */}
       <button onClick={toggleOpen}
-        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-stone-50 transition-colors">
-        <div className={`w-10 h-10 rounded-full overflow-hidden bg-orange-50 flex items-center justify-center font-bold text-orange-500 shrink-0 border ${u.banned ? 'border-red-200 opacity-60' : 'border-stone-100'}`}>
+        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 transition-colors">
+        <div className={`w-10 h-10 rounded-full overflow-hidden bg-kb-50 flex items-center justify-center font-bold text-kb-500 shrink-0 border ${u.banned ? 'border-red-200 opacity-60' : 'border-slate-100'}`}>
           {u.profileImage
             ? <img src={u.profileImage} alt="" className="w-full h-full object-cover" />
             : <span className="text-sm">{u.name?.[0]?.toUpperCase()}</span>}
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-sm font-bold text-stone-900 truncate">{u.name}</span>
+            <span className="text-sm font-bold text-slate-900 truncate">{u.name}</span>
             {u.role === 'admin' && <span className="text-[9px] bg-purple-100 text-purple-700 font-bold px-1.5 py-0.5 rounded-full">ADMIN</span>}
             {u.banned && <span className="text-[9px] bg-red-100 text-red-600 font-bold px-1.5 py-0.5 rounded-full flex items-center gap-0.5"><Ban size={9} /> BANNED</span>}
             <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${badge.cls}`}>{badge.label}</span>
           </div>
-          <p className="text-[11px] text-stone-400 mt-0.5 truncate">{u.phone} · {u.city || 'No city'}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5 truncate">{u.phone} · {u.city || 'No city'}</p>
         </div>
-        <div className="text-[10px] text-stone-400 shrink-0 text-right">
+        <div className="text-[10px] text-slate-400 shrink-0 text-right">
           <div>{u.createdAt ? format(new Date(u.createdAt), 'dd MMM yy') : ''}</div>
-          <div className="text-stone-300">{open ? '▲' : '▼'}</div>
+          <div className="text-slate-300">{open ? '▲' : '▼'}</div>
         </div>
       </button>
 
       {/* Expanded full profile */}
       {open && (
-        <div className="border-t border-stone-100 px-4 py-4 space-y-4 animate-fade-in">
+        <div className="border-t border-slate-100 px-4 py-4 space-y-4 animate-fade-in">
 
           {/* Admin controls */}
-          <div className="bg-stone-50 border border-stone-100 rounded-xl p-3 space-y-2">
-            <p className="text-[10px] font-black text-stone-400 uppercase tracking-wide">Controls</p>
+          <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 space-y-2">
+            <p className="text-[10px] font-black text-slate-400 uppercase tracking-wide">Controls</p>
             {u.banned ? (
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs text-red-600">{u.bannedReason ? `Banned: "${u.bannedReason}"` : 'Banned'}</p>
@@ -1199,7 +1272,7 @@ function UserCard({ u, currentUserId, onUpdate }) {
                 {!isSelf && (
                   u.role === 'admin' ? (
                     <button onClick={() => setRole('user')} disabled={busy}
-                      className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-stone-200 text-stone-600 flex items-center gap-1 disabled:opacity-50">
+                      className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-slate-200 text-slate-600 flex items-center gap-1 disabled:opacity-50">
                       Remove Admin
                     </button>
                   ) : (
@@ -1215,27 +1288,27 @@ function UserCard({ u, currentUserId, onUpdate }) {
                     <XCircle size={11} /> Revoke KYC
                   </button>
                 )}
-                {isSelf && <p className="text-[11px] text-stone-400">This is you — no self actions</p>}
+                {isSelf && <p className="text-[11px] text-slate-400">This is you — no self actions</p>}
               </div>
             )}
           </div>
 
           {/* Profile details */}
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div><span className="text-stone-400 font-semibold">Phone</span><p className="text-stone-800 mt-0.5">{u.phone} {u.isPhoneVerified ? '✓' : '✗'}</p></div>
-            <div><span className="text-stone-400 font-semibold">City</span><p className="text-stone-800 mt-0.5">{u.city || '—'}</p></div>
-            <div><span className="text-stone-400 font-semibold">Rating</span><p className="text-stone-800 mt-0.5">⭐ {u.rating?.toFixed(1) || '5.0'} ({u.totalRatings || 0})</p></div>
-            <div><span className="text-stone-400 font-semibold">Trips</span><p className="text-stone-800 mt-0.5">{u.tripsCompleted || 0} completed</p></div>
+            <div><span className="text-slate-400 font-semibold">Phone</span><p className="text-slate-800 mt-0.5">{u.phone} {u.isPhoneVerified ? '✓' : '✗'}</p></div>
+            <div><span className="text-slate-400 font-semibold">City</span><p className="text-slate-800 mt-0.5">{u.city || '—'}</p></div>
+            <div><span className="text-slate-400 font-semibold">Rating</span><p className="text-slate-800 mt-0.5">⭐ {u.rating?.toFixed(1) || '5.0'} ({u.totalRatings || 0})</p></div>
+            <div><span className="text-slate-400 font-semibold">Trips</span><p className="text-slate-800 mt-0.5">{u.tripsCompleted || 0} completed</p></div>
             {u.frequentRoute?.from && (
-              <div className="col-span-2"><span className="text-stone-400 font-semibold">Frequent route</span>
-                <p className="text-stone-800 mt-0.5">{u.frequentRoute.from} → {u.frequentRoute.to}</p></div>
+              <div className="col-span-2"><span className="text-slate-400 font-semibold">Frequent route</span>
+                <p className="text-slate-800 mt-0.5">{u.frequentRoute.from} → {u.frequentRoute.to}</p></div>
             )}
             {u.bio && (
-              <div className="col-span-2"><span className="text-stone-400 font-semibold">Bio</span>
-                <p className="text-stone-800 mt-0.5 leading-relaxed">{u.bio}</p></div>
+              <div className="col-span-2"><span className="text-slate-400 font-semibold">Bio</span>
+                <p className="text-slate-800 mt-0.5 leading-relaxed">{u.bio}</p></div>
             )}
-            <div className="col-span-2"><span className="text-stone-400 font-semibold">KYC status</span>
-              <p className={`mt-0.5 font-bold capitalize ${KYC_BADGE[u.kycStatus]?.cls?.split(' ')[1] || 'text-stone-500'}`}>
+            <div className="col-span-2"><span className="text-slate-400 font-semibold">KYC status</span>
+              <p className={`mt-0.5 font-bold capitalize ${KYC_BADGE[u.kycStatus]?.cls?.split(' ')[1] || 'text-slate-500'}`}>
                 {badge.label}
                 {u.kycSubmittedAt && ` · Submitted ${format(new Date(u.kycSubmittedAt), 'dd MMM yy')}`}
                 {u.kycApprovedAt && ` · Approved ${format(new Date(u.kycApprovedAt), 'dd MMM yy')}`}
@@ -1247,28 +1320,28 @@ function UserCard({ u, currentUserId, onUpdate }) {
           {/* KYC Documents */}
           {(u.kycDocumentUrl || u.selfieUrl) && (
             <div>
-              <p className="text-[10px] font-bold text-stone-400 uppercase tracking-wide mb-2">KYC Documents</p>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-2">KYC Documents</p>
               <div className="flex gap-3">
                 {u.kycDocumentUrl && (
                   <div className="flex-1">
-                    <p className="text-[10px] text-stone-400 mb-1">ID Document</p>
+                    <p className="text-[10px] text-slate-400 mb-1">ID Document</p>
                     {u.kycDocumentUrl.endsWith('.pdf') ? (
                       <a href={u.kycDocumentUrl} target="_blank" rel="noreferrer"
-                        className="flex items-center gap-1.5 text-xs font-semibold text-orange-500 bg-orange-50 px-3 py-2 rounded-xl">
+                        className="flex items-center gap-1.5 text-xs font-semibold text-kb-500 bg-kb-50 px-3 py-2 rounded-xl">
                         <ExternalLink size={12} /> View PDF
                       </a>
                     ) : (
                       <a href={u.kycDocumentUrl} target="_blank" rel="noreferrer">
-                        <img src={u.kycDocumentUrl} alt="ID" className="w-full h-28 object-cover rounded-xl border border-stone-200 hover:opacity-90 transition-opacity" />
+                        <img src={u.kycDocumentUrl} alt="ID" className="w-full h-28 object-cover rounded-xl border border-slate-200 hover:opacity-90 transition-opacity" />
                       </a>
                     )}
                   </div>
                 )}
                 {u.selfieUrl && (
                   <div className="flex-1">
-                    <p className="text-[10px] text-stone-400 mb-1">Selfie</p>
+                    <p className="text-[10px] text-slate-400 mb-1">Selfie</p>
                     <a href={u.selfieUrl} target="_blank" rel="noreferrer">
-                      <img src={u.selfieUrl} alt="Selfie" className="w-full h-28 object-cover rounded-xl border border-stone-200 hover:opacity-90 transition-opacity" />
+                      <img src={u.selfieUrl} alt="Selfie" className="w-full h-28 object-cover rounded-xl border border-slate-200 hover:opacity-90 transition-opacity" />
                     </a>
                   </div>
                 )}
@@ -1279,33 +1352,33 @@ function UserCard({ u, currentUserId, onUpdate }) {
           {/* Profile photo */}
           {u.profileImage && (
             <div>
-              <p className="text-[10px] font-bold text-stone-400 uppercase tracking-wide mb-2">Profile Photo</p>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-2">Profile Photo</p>
               <a href={u.profileImage} target="_blank" rel="noreferrer">
-                <img src={u.profileImage} alt="Profile" className="w-20 h-20 object-cover rounded-2xl border border-stone-200" />
+                <img src={u.profileImage} alt="Profile" className="w-20 h-20 object-cover rounded-2xl border border-slate-200" />
               </a>
             </div>
           )}
 
           {/* Activity — recent trips, parcels, reports filed against this user */}
           <div>
-            <p className="text-[10px] font-bold text-stone-400 uppercase tracking-wide mb-2">Recent Activity</p>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-2">Recent Activity</p>
             {activityLoading ? (
-              <p className="text-xs text-stone-400">Loading…</p>
+              <p className="text-xs text-slate-400">Loading…</p>
             ) : !activity ? (
-              <p className="text-xs text-stone-400">—</p>
+              <p className="text-xs text-slate-400">—</p>
             ) : (
               <div className="space-y-3">
                 {activity.trips.length === 0 && activity.parcels.length === 0 && activity.reportsAgainst.length === 0 ? (
-                  <p className="text-xs text-stone-400">No trips, parcels, or reports yet</p>
+                  <p className="text-xs text-slate-400">No trips, parcels, or reports yet</p>
                 ) : (
                   <>
                     {activity.trips.length > 0 && (
                       <div>
-                        <p className="text-[10px] text-stone-400 mb-1">Trips ({activity.trips.length})</p>
+                        <p className="text-[10px] text-slate-400 mb-1">Trips ({activity.trips.length})</p>
                         <div className="space-y-1">
                           {activity.trips.map(t => (
-                            <p key={t._id} className="text-xs text-stone-700 bg-stone-50 rounded-lg px-2 py-1">
-                              {t.fromCity} → {t.toCity} · <span className="text-stone-400">{t.status}</span>
+                            <p key={t._id} className="text-xs text-slate-700 bg-slate-50 rounded-lg px-2 py-1">
+                              {t.fromCity} → {t.toCity} · <span className="text-slate-400">{t.status}</span>
                             </p>
                           ))}
                         </div>
@@ -1313,11 +1386,11 @@ function UserCard({ u, currentUserId, onUpdate }) {
                     )}
                     {activity.parcels.length > 0 && (
                       <div>
-                        <p className="text-[10px] text-stone-400 mb-1">Parcels ({activity.parcels.length})</p>
+                        <p className="text-[10px] text-slate-400 mb-1">Parcels ({activity.parcels.length})</p>
                         <div className="space-y-1">
                           {activity.parcels.map(p => (
-                            <p key={p._id} className="text-xs text-stone-700 bg-stone-50 rounded-lg px-2 py-1">
-                              {p.fromCity} → {p.toCity} · <span className="text-stone-400">{p.status}</span>
+                            <p key={p._id} className="text-xs text-slate-700 bg-slate-50 rounded-lg px-2 py-1">
+                              {p.fromCity} → {p.toCity} · <span className="text-slate-400">{p.status}</span>
                             </p>
                           ))}
                         </div>
@@ -1395,7 +1468,7 @@ function UserList() {
     <div className="space-y-3">
       <form onSubmit={submitSearch} className="flex gap-2">
         <div className="flex-1 relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input className="input-field pl-8 text-sm" placeholder="Search name or phone…"
             value={search} onChange={handleSearch} />
         </div>
@@ -1406,7 +1479,7 @@ function UserList() {
       <div className="flex gap-1.5 overflow-x-auto pb-0.5">
         {KYC_FILTERS.map(f => (
           <button key={f.k} onClick={() => setKycStatus(f.k)}
-            className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${kycStatus === f.k ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-500'}`}>
+            className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${kycStatus === f.k ? 'bg-kb-500 text-white' : 'bg-slate-100 text-slate-500'}`}>
             {f.label}
           </button>
         ))}
@@ -1425,19 +1498,19 @@ function UserList() {
           <option value="true">Banned only</option>
         </select>
         <div className="flex items-center gap-1 ml-auto">
-          <ArrowUpDown size={12} className="text-stone-400" />
+          <ArrowUpDown size={12} className="text-slate-400" />
           <select className="input-field text-[11px] py-1.5 w-auto" value={sort} onChange={e => setSort(e.target.value)}>
             {SORT_OPTIONS.map(s => <option key={s.k} value={s.k}>{s.label}</option>)}
           </select>
         </div>
       </div>
 
-      <p className="text-xs text-stone-400">{meta.total} user{meta.total !== 1 ? 's' : ''} · tap a row to expand full profile</p>
+      <p className="text-xs text-slate-400">{meta.total} user{meta.total !== 1 ? 's' : ''} · tap a row to expand full profile</p>
 
       {loading ? (
-        <div className="space-y-2">{[1,2,3,4].map(i => <div key={i} className="bg-white border border-stone-200 rounded-2xl p-3 animate-pulse h-16" />)}</div>
+        <div className="space-y-2">{[1,2,3,4].map(i => <div key={i} className="bg-white border border-slate-200 rounded-2xl p-3 animate-pulse h-16" />)}</div>
       ) : users.length === 0 ? (
-        <div className="text-center text-stone-400 text-sm py-8 bg-white rounded-2xl border border-stone-100">No users match these filters</div>
+        <div className="text-center text-slate-400 text-sm py-8 bg-white rounded-2xl border border-slate-100">No users match these filters</div>
       ) : (
         <div className="space-y-2">
           {users.map(u => (
@@ -1449,7 +1522,7 @@ function UserList() {
       {meta.pages > 1 && (
         <div className="flex gap-2 justify-center pt-2">
           <button onClick={() => load(page - 1)} disabled={page <= 1 || loading} className="btn-secondary px-4 text-sm disabled:opacity-40">← Prev</button>
-          <span className="flex items-center text-xs text-stone-500">Page {page} of {meta.pages}</span>
+          <span className="flex items-center text-xs text-slate-500">Page {page} of {meta.pages}</span>
           <button onClick={() => load(page + 1)} disabled={page >= meta.pages || loading} className="btn-secondary px-4 text-sm disabled:opacity-40">Next →</button>
         </div>
       )}
