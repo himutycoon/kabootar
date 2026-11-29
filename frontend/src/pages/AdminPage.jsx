@@ -2,11 +2,12 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import AdminInsights from '../components/admin/AdminInsights';
 import AdminSystem from '../components/admin/AdminSystem';
+import AdminReferrals from '../components/admin/AdminReferrals';
 import { Sheet } from '../components/mobile/ui';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 import toast from 'react-hot-toast';
-import { Shield, CheckCircle, XCircle, Users, ChevronLeft, Search, ExternalLink, Clock, Megaphone, Plus, Trash2, Pin, BookOpen, Star, Sparkles, Flag, Upload, MapPin, LayoutDashboard, Ban, ShieldCheck, Package, ArrowUpDown, UserPlus, BarChart3, Activity, MoreHorizontal, RefreshCw, LogOut } from 'lucide-react';
+import { Shield, CheckCircle, XCircle, Users, ChevronLeft, Search, ExternalLink, Clock, Megaphone, Plus, Trash2, Pin, BookOpen, Star, Sparkles, Flag, Upload, MapPin, LayoutDashboard, Ban, ShieldCheck, Package, ArrowUpDown, UserPlus, BarChart3, Activity, MoreHorizontal, RefreshCw, LogOut, Gift } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { CITIES_BY_STATE, INDIAN_STATES } from '../lib/cities';
 
@@ -104,6 +105,7 @@ const NAV = [
   { k: 'kyc',           label: 'ID checks',         short: 'ID checks', icon: ShieldCheck, badge: 'kyc' },
   { k: 'users',         label: 'Users',             short: 'Users', icon: Users },
   { k: 'listings',      label: 'Trips and parcels', short: 'Listings', icon: Package },
+  { k: 'referrals',     label: 'Referrals and points', short: 'Referrals', icon: Gift },
   { k: 'reports',       label: 'User reports',      short: 'Reports', icon: Flag, badge: 'reports' },
   { k: 'announcements', label: 'Announcements',     short: 'Alerts', icon: Megaphone },
   { k: 'posts',         label: 'Posts',             short: 'Posts', icon: BookOpen },
@@ -165,6 +167,7 @@ function AdminDashboard() {
           {tab === 'kyc'           && <KycQueue />}
           {tab === 'users'         && <UserList />}
           {tab === 'listings'      && <ListingsManager />}
+          {tab === 'referrals'     && <AdminReferrals />}
           {tab === 'reports'       && <ReportsQueue />}
           {tab === 'announcements' && <AnnouncementsManager />}
           {tab === 'posts'         && <PostsManager />}

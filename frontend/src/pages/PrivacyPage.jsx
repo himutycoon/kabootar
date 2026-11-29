@@ -180,6 +180,12 @@ Response time: Within 30 days of receipt of complaint
 
 If you have any privacy-related concerns or complaints, please reach out to us using the contact details above.`,
   },
+  {
+    title: '16. Referral Programme',
+    body: `If you use or share a referral code, we keep your code, who referred you or whom you referred, the status of each referral, and a history of the reward points you have earned.
+
+The person who referred you sees only your first name and whether your referral is pending or rewarded. You see only their first name. This information is deleted when your account is deleted.`,
+  },
 ];
 
 export default function PrivacyPage() {

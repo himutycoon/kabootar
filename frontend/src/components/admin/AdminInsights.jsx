@@ -70,6 +70,8 @@ export default function AdminInsights() {
             <Kpi label="Deals agreed" value={data.totals.accepted} sub={data.acceptRate != null ? `${data.acceptRate}% of requests` : null} />
             <Kpi label="Deliveries completed" value={data.totals.completed} sub={data.completionRate != null ? `${data.completionRate}% of deals` : null} />
             <Kpi label="Messages sent" value={data.totals.messages} sub={`${data.totals.offers} offers`} />
+            <Kpi label="Friends who joined with a code" value={data.totals.referralsJoined ?? 0} />
+            <Kpi label="Referrals rewarded" value={data.totals.referralsQualified ?? 0} />
           </div>
 
           <div className={`${card} p-4`}>
@@ -102,7 +104,7 @@ export default function AdminInsights() {
         <p className="text-[15px] font-semibold text-slate-900">Download your data</p>
         <p className="text-[13px] text-slate-500 mt-0.5">Spreadsheet files (CSV) of everything in the app. Each download is recorded in the activity log.</p>
         <div className="mt-3 flex gap-2 flex-wrap">
-          {[['users', 'Users'], ['trips', 'Trips'], ['parcels', 'Parcels']].map(([k, label]) => (
+          {[['users', 'Users'], ['trips', 'Trips'], ['parcels', 'Parcels'], ['referrals', 'Referrals']].map(([k, label]) => (
             <button key={k} type="button" onClick={() => download(k)} disabled={!!exporting}
               className="h-10 px-4 rounded-xl border border-slate-200 bg-white active:bg-slate-50 text-[14px] font-semibold text-slate-800 inline-flex items-center gap-2 disabled:opacity-50">
               <Download size={15} /> {exporting === k ? 'Preparing…' : label}

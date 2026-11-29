@@ -10,7 +10,7 @@ import {
   Shield, CheckCircle, Clock, Camera, Lock, MapPin,
   History, AlertCircle, Edit2, Pencil, Trash2, Train,
   Plane, Bus, Car, ChevronDown, ChevronUp, Plus,
-  Settings, ChevronRight, Award, Truck, MessageCircle,
+  Settings, ChevronRight, Award, Truck, MessageCircle, Gift,
   UserCheck, FileText, HelpCircle, Trash, Share2, Wallet, Bell, BellRing,
 } from 'lucide-react';
 import PhoneVerifyModal from '../components/PhoneVerifyModal';
@@ -447,6 +447,7 @@ export default function ProfilePage() {
                   <DeskSetting icon={Pencil} label="Profile details" sub="Name, hometown and bio" onClick={() => setEditing(true)} />
                   <DeskSetting icon={Phone} label="Phone number" sub={hasRealPhone ? `${formatPhone(user.phone)} · ${user?.isPhoneVerified ? 'Verified' : 'Not verified yet'}` : 'Not added'} onClick={() => setShowPhoneVerify(true)} />
                   <DeskSetting icon={Shield} label="Identity verification" sub={kyc[0]} onClick={() => navigate('/kyc')} />
+                  <DeskSetting icon={Gift} label="Refer a friend" sub={user?.points > 0 ? `${user.points} reward points` : 'Invite friends and earn points'} onClick={() => navigate('/refer')} />
                   <DeskSetting icon={Camera} label="Profile photo" sub={hasPhoto ? 'Photo added' : 'No photo yet'} onClick={() => photoRef.current?.click()} />
                   {user?.role === 'admin' && <DeskSetting icon={Shield} label="Admin panel" sub="Monitor and manage Kabutar" onClick={() => navigate('/admin')} />}
                 </Card>
@@ -577,6 +578,7 @@ export default function ProfilePage() {
           <ListRow icon={Send} title="My trips" sub={myTrips.length ? `${myTrips.length} upcoming` : 'No upcoming trips'}
             onClick={() => navigate('/trips', { state: { tab: 'mine' } })} />
           <ListRow icon={Package} title="My parcels" sub="Sending, carrying and delivery history" onClick={() => navigate('/my-parcels')} />
+          <ListRow icon={Gift} title="Refer a friend" sub={user?.points > 0 ? `${user.points} reward points` : 'Invite friends and earn points'} onClick={() => navigate('/refer')} />
           <ListRow icon={Wallet} title="Earnings"
             sub={earnings?.deliveries ? `${rupees(earnings.total)} from ${earnings.deliveries} ${earnings.deliveries === 1 ? 'delivery' : 'deliveries'}` : 'From parcels you carry'}
             onClick={() => setSheet('earnings')} />

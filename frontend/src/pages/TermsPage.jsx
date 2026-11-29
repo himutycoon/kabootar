@@ -147,6 +147,17 @@ Email: kabutar.support@gmail.com
 
 We will endeavour to respond to all queries within 5 working days.`,
   },
+  {
+    title: '17. Referral Programme and Reward Points',
+    body: `Every user has a personal referral code. When someone creates a new account with your code and completes their first delivery on Kabutar, you both earn reward points.
+
+• A code can be used once, by a new account only, and never by its owner.
+• Points are added after the new person's first completed delivery, with someone other than the person who referred them.
+• Points have no cash value, cannot be sold or transferred, and are used for profile badges and recognition within Kabutar.
+• We may limit how many referrals count, and may remove points or referrals that come from fake accounts, self-referral or other misuse. Accounts that abuse the programme may be suspended.
+• Rewards are never given for reviews or ratings. Please do not ask anyone for a review in exchange for a referral.
+• We may change or end the programme at any time.`,
+  },
 ];
 
 export default function TermsPage() {

@@ -132,11 +132,12 @@ const PREFS = [
   ['parcelUpdates', 'Parcel updates', 'Requests, acceptances, pickup and delivery'],
   ['routeAlerts', 'Route alerts', 'New trips and parcels on routes you follow'],
   ['announcements', 'Announcements', 'News and updates from Kabutar'],
+  ['rewards', 'Rewards', 'Friends who joined and points you earn'],
 ];
 
 export function NotificationPrefsList() {
   const { user, setUser } = useAuth();
-  const prefs = { messages: true, parcelUpdates: true, routeAlerts: true, announcements: true, ...(user?.notificationPrefs || {}) };
+  const prefs = { messages: true, parcelUpdates: true, routeAlerts: true, announcements: true, rewards: true, ...(user?.notificationPrefs || {}) };
   const toggle = async (k) => {
     const next = { ...prefs, [k]: !prefs[k] };
     const apply = (np) => {

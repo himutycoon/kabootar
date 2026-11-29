@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import AppToaster from './components/AppToaster';
+import ReferralLink from './pages/ReferralLink';
 import { Capacitor } from '@capacitor/core';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ServiceAreaProvider } from './context/ServiceAreaContext';
@@ -14,6 +15,7 @@ const ParcelsPage = lazy(() => import('./pages/ParcelsPage'));
 const ChatListPage = lazy(() => import('./pages/ChatListPage'));
 const ChatPage = lazy(() => import('./pages/ChatPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const ReferPage = lazy(() => import('./pages/ReferPage'));
 const MyParcelsPage = lazy(() => import('./pages/MyParcelsPage'));
 const KYCPage = lazy(() => import('./pages/KYCPage'));
 const CompleteProfilePage = lazy(() => import('./pages/CompleteProfilePage'));
@@ -111,9 +113,11 @@ function AppRoutes() {
           <Route path="/messages" element={<PrivateRoute><ChatListPage /></PrivateRoute>} />
           <Route path="/chat/:userId" element={<PrivateRoute><ChatPage /></PrivateRoute>} />
           <Route path="/profile" element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
+          <Route path="/refer" element={<PrivateRoute><ReferPage /></PrivateRoute>} />
           <Route path="/my-parcels" element={<PrivateRoute><MyParcelsPage /></PrivateRoute>} />
           <Route path="/kyc" element={<PrivateRoute><KYCPage /></PrivateRoute>} />
         </Route>
+        <Route path="/r/:code" element={<ReferralLink />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/complete-profile" element={<CompleteProfilePage />} />

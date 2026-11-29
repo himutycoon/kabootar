@@ -4,6 +4,7 @@ import api from '../lib/api';
 import { connectSocket, disconnectSocket, getSocket } from '../lib/socket';
 import { initPushNotifications } from '../lib/pushNotifications';
 import { clearCache } from '../lib/offlineCache';
+import { redeemStoredReferral } from '../lib/referral';
 
 const AuthContext = createContext(null);
 
@@ -33,6 +34,7 @@ export const AuthProvider = ({ children }) => {
       connectSocket(data.user._id);
       // Register for push notifications after login (fire-and-forget)
       initPushNotifications(data.user._id).catch(() => {});
+      redeemStoredReferral();
       return { success: true, user: data.user, requiresProfileCompletion: data.requiresProfileCompletion };
     } catch (err) {
       const isTimeout = err.code === 'ECONNABORTED' || err.message?.includes('timeout');
@@ -69,6 +71,7 @@ export const AuthProvider = ({ children }) => {
     setUser(userData);
     connectSocket(userData._id);
     initPushNotifications(userData._id).catch(() => {});
+    redeemStoredReferral();
   };
 
   const logout = async () => {

@@ -87,6 +87,10 @@ We reserve the right to update these Terms at any time. Continued use of the App
 17. CONTACT
 For queries regarding these Terms, contact us at:
 📧 kabutar.support@gmail.com
+
+
+17. REFERRAL PROGRAMME AND REWARD POINTS
+Every user has a personal referral code. When someone creates a new account with your code and completes their first delivery on Kabutar, you both earn reward points. A code can be used once, by a new account only, and never by its owner. Points are added after the new person's first completed delivery, with someone other than the person who referred them. Points have no cash value, cannot be sold or transferred, and are used for profile badges and recognition within Kabutar. We may limit how many referrals count and may remove points or referrals that come from fake accounts, self-referral or other misuse. Rewards are never given for reviews or ratings. We may change or end the programme at any time.
 `;
 
 const PRIVACY = `
@@ -188,6 +192,10 @@ For any privacy-related queries:
 📧 kabutar.support@gmail.com
 
 Kabutar | Made with ♥ in India
+
+
+16. REFERRAL PROGRAMME
+If you use or share a referral code, we keep your code, who referred you or whom you referred, the status of each referral, and a history of the reward points you have earned. The person who referred you sees only your first name and whether your referral is pending or rewarded; you see only their first name. This information is deleted when your account is deleted.
 `;
 
 export default function LegalModal({ type, onClose }) {
