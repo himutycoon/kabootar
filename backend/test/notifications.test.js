@@ -31,7 +31,7 @@ test('every notification type maps to a setting, except security ones', () => {
   assert.equal(n.categoryFor('route_alert'), 'routeAlerts');
   assert.equal(n.categoryFor('broadcast'), 'announcements');
   assert.equal(n.categoryFor('parcel_accepted'), 'parcelUpdates');
-  for (const t of ['kyc', 'pickup_code', 'delivery_code', 'account']) assert.equal(n.categoryFor(t), null, t);
+  for (const t of ['kyc', 'pickup_code', 'delivery_code', 'account', 'admin_kyc']) assert.equal(n.categoryFor(t), null, t);
 });
 
 test('pushes respect notification settings', async () => {

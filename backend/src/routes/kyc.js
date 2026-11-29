@@ -3,6 +3,18 @@ const router = express.Router();
 const User = require('../models/User');
 const { protect } = require('../middleware/auth');
 const { isTrustedImageUrl } = require('../utils/safeUrl');
+const { notify } = require('../utils/notifications');
+
+// Tell every admin there is a new ID to review, once both the ID and the selfie are in
+async function notifyAdminsOfKyc(user) {
+  const admins = await User.find({ role: 'admin', banned: { $ne: true } }).select('_id').lean();
+  await Promise.all(admins.map(a => notify(a._id, {
+    title: 'New ID to review',
+    body: `${user.name || 'A traveller'} submitted their ID and selfie.`,
+    type: 'admin_kyc',
+    data: { type: 'admin_kyc', screen: '/admin' },
+  }).catch(() => {})));
+}
 
 // POST /api/kyc/upload — save Firebase Storage URLs for ID document (front + optional back)
 router.post('/upload', protect, async (req, res) => {
@@ -19,6 +31,7 @@ router.post('/upload', protect, async (req, res) => {
 
     const user = await User.findByIdAndUpdate(req.user._id, updates, { new: true }).select('-reviews');
     res.json({ user, message: 'Document uploaded successfully' });
+    if (documentUrl && user.selfieUrl) notifyAdminsOfKyc(user).catch(() => {});
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -37,6 +50,7 @@ router.post('/selfie', protect, async (req, res) => {
       { new: true }
     ).select('-reviews');
     res.json({ user, message: 'Selfie uploaded successfully' });
+    if (user.kycDocumentUrl && user.kycStatus === 'pending') notifyAdminsOfKyc(user).catch(() => {});
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

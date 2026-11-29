@@ -45,7 +45,7 @@ function cleanText(s) {
 
 // Push-notification categories a user can switch off (Profile → Notifications).
 // Security-critical notifications (KYC results, handover codes) always send.
-const ESSENTIAL_TYPES = new Set(['kyc', 'pickup_code', 'delivery_code', 'account']);
+const ESSENTIAL_TYPES = new Set(['kyc', 'pickup_code', 'delivery_code', 'account', 'admin_kyc']);
 function categoryFor(type) {
   if (!type || ESSENTIAL_TYPES.has(type)) return null;
   if (type === 'message') return 'messages';
