@@ -33,10 +33,23 @@ router.get('/me/earnings', protect, async (req, res) => {
   }
 });
 
+// GET /api/users/me/badges — all of my badges, earned or not, with progress to the next step
+router.get('/me/badges', protect, async (req, res) => {
+  try {
+    const { computeBadges } = require('../utils/badges');
+    const Trip = require('../models/Trip');
+    const tripsPosted = await Trip.countDocuments({ userId: req.user._id });
+    // Referral count joins in when the referral system exists
+    res.json({ badges: computeBadges(req.user, { tripsPosted, qualifiedReferrals: 0 }) });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 router.get('/:id', async (req, res) => {
   try {
     const user = await User.findById(req.params.id)
-      .select('name profileImage rating totalRatings kycStatus tripsCompleted createdAt reviews')
+      .select('name profileImage rating totalRatings kycStatus isPhoneVerified tripsCompleted createdAt reviews')
       .populate('reviews.from', 'name profileImage')
       .lean({ virtuals: true });
     if (!user) return res.status(404).json({ message: 'User not found' });
@@ -52,7 +65,13 @@ router.get('/:id', async (req, res) => {
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, 20);
 
-    res.json({ user: { ...user, reviews, deliveredCount } });
+    const { computeBadges, topBadges } = require('../utils/badges');
+    const Trip = require('../models/Trip');
+    const tripsPosted = await Trip.countDocuments({ userId: req.params.id });
+    const badges = topBadges(computeBadges({ ...user, tripsCompleted: Math.max(user.tripsCompleted || 0, deliveredCount) }, { tripsPosted }), 4);
+    delete user.isPhoneVerified;
+
+    res.json({ user: { ...user, reviews, deliveredCount, badges } });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

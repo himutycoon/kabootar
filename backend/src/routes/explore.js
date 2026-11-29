@@ -33,7 +33,7 @@ async function buildFeed() {
       .sort({ createdAt: -1 })
       .limit(TRIPS_SHOWN * 3),
     Parcel.find({ status: 'open', createdAt: { $gte: thirtyDaysAgo } })
-      .populate('userId', 'name profileImage maskedPhone rating totalRatings kycStatus')
+      .populate('userId', 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted')
       .sort({ createdAt: -1 })
       .limit(PARCELS_SHOWN * 3),
     User.find({ kycStatus: 'verified', tripsCompleted: { $gt: 0 } })

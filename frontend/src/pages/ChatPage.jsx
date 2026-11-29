@@ -4,7 +4,7 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 import { getSocket, getRoomId } from '../lib/socket';
-import { ArrowLeft, Send, Star, IndianRupee, Check, X, ImageIcon, MoreVertical, BadgeCheck, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Send, Star, IndianRupee, Check, X, ImageIcon, MoreVertical, ShieldCheck } from 'lucide-react';
 import ReportBlockSheet from '../components/ReportBlockSheet';
 import { format, isToday, isYesterday, isSameDay } from 'date-fns';
 import RatingModal from '../components/RatingModal';
@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import { useDesktopWeb } from '../hooks/useDesktopWeb';
 import MessagesLayout from '../components/desktop/MessagesLayout';
 import DealPanel from '../components/DealPanel';
+import { VerifiedOrBadges } from '../components/Badges';
 import { shrinkImage } from '../lib/image';
 
 function activeLabel(isOnline, lastSeenAt) {
@@ -297,9 +298,7 @@ export default function ChatPage() {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="font-semibold text-slate-900 text-[15px] truncate">{partner?.name}</span>
-            {partner?.kycStatus === 'verified' && (
-              <BadgeCheck size={15} className="text-emerald-600 shrink-0" aria-label="ID verified" />
-            )}
+            <VerifiedOrBadges user={partner} size={18} />
           </div>
           <div className="text-xs mt-0.5 h-4">
             {partnerTyping ? (

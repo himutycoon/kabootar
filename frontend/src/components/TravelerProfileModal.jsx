@@ -1,3 +1,4 @@
+import { BadgeRow } from './Badges';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
@@ -67,6 +68,7 @@ export default function TravelerProfileModal({ travelerId, travelerSnap, onClose
               <span className={`mt-1.5 inline-flex items-center gap-1 text-[12px] font-semibold px-2 py-1 rounded-md ${badge.cls}`}>
                 <BadgeIcon size={13} /> {badge.label}
               </span>
+              {data?.badges?.length > 0 && <div className="mt-2.5"><BadgeRow badges={data.badges} max={4} size={26} /></div>}
               {data?.createdAt && <p className="text-[13px] text-slate-500 mt-1.5">Joined {format(new Date(data.createdAt), 'MMM yyyy')}</p>}
             </div>
 

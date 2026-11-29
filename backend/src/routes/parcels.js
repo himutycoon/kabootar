@@ -47,7 +47,7 @@ router.get('/', optionalAuth, async (req, res) => {
     if (to)   filter.toCity   = { $regex: new RegExp(escapeRegex(to),   'i') };
 
     const parcels = await Parcel.find(filter)
-      .populate('userId', 'name profileImage maskedPhone rating totalRatings kycStatus')
+      .populate('userId', 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted')
       .sort({ createdAt: -1 })
       .limit(50);
 
@@ -63,8 +63,8 @@ router.get('/my', protect, async (req, res) => {
     const parcels = await Parcel.find({
       $or: [{ userId: req.user._id }, { travelerId: req.user._id }],
     })
-      .populate('userId', 'name maskedPhone rating kycStatus profileImage')
-      .populate('travelerId', 'name maskedPhone rating kycStatus profileImage')
+      .populate('userId', 'name maskedPhone rating kycStatus profileImage totalRatings tripsCompleted')
+      .populate('travelerId', 'name maskedPhone rating kycStatus profileImage totalRatings tripsCompleted')
       .sort({ createdAt: -1 });
     res.json({ parcels });
   } catch (err) {
@@ -80,8 +80,8 @@ router.get('/active', protect, async (req, res) => {
       status: { $in: ACTIVE_STATUSES },
       $or: [{ userId: req.user._id }, { travelerId: req.user._id }],
     })
-      .populate('userId', 'name maskedPhone rating kycStatus profileImage')
-      .populate('travelerId', 'name maskedPhone rating kycStatus profileImage')
+      .populate('userId', 'name maskedPhone rating kycStatus profileImage totalRatings tripsCompleted')
+      .populate('travelerId', 'name maskedPhone rating kycStatus profileImage totalRatings tripsCompleted')
       .populate('tripId', 'fromCity toCity dates availableWeight transportMode');
     res.json(buildActiveView(parcels, req.user._id));
   } catch (err) {
@@ -120,7 +120,7 @@ router.post('/', protect, async (req, res) => {
       neededBy: neededBy || null,
     });
 
-    await parcel.populate('userId', 'name profileImage maskedPhone rating kycStatus');
+    await parcel.populate('userId', 'name profileImage maskedPhone rating kycStatus totalRatings tripsCompleted');
 
     // Notify travelers in fromCity that a new parcel needs carrying (topic broadcast)
     const { sendToTopic, cityTopic, routeTopic } = require('../utils/notifications');

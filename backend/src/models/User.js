@@ -88,6 +88,13 @@ userSchema.virtual('maskedPhone').get(function () {
   return this.phone.slice(0, -5).replace(/\d/g, 'X') + this.phone.slice(-5);
 });
 
+// Top badges for cards, chat and profiles. Uses only the fields that were loaded, so it never needs
+// extra queries; the full list with progress comes from GET /api/users/me/badges.
+userSchema.virtual('badges').get(function () {
+  const { computeBadges, topBadges } = require('../utils/badges');
+  return topBadges(computeBadges(this));
+});
+
 userSchema.set('toJSON',   { virtuals: true });
 userSchema.set('toObject', { virtuals: true });
 

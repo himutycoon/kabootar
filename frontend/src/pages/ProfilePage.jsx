@@ -27,6 +27,8 @@ import { ListRow, Sheet } from '../components/mobile/ui';
 import { EarningsPanel, RouteAlertsList, NotificationPrefsList } from '../components/ProfileExtras';
 import { useEarnings } from '../hooks/useEarnings';
 import useActiveDeliveries from '../hooks/useActiveDeliveries';
+import useMyBadges from '../hooks/useMyBadges';
+import { BadgeRow, BadgesSheet } from '../components/Badges';
 import ActiveDeliveries from '../components/ActiveDeliveries';
 import { formatPhone, rupees } from '../lib/format';
 import { m } from '../components/mobile/styles';
@@ -80,6 +82,9 @@ export default function ProfilePage() {
   const [sheet, setSheet] = useState(null); // mobile: earnings | alerts | notifications
   const earnings = useEarnings(!!user);
   const active = useActiveDeliveries(!!user);
+  const myBadges = useMyBadges(!!user);
+  const [showBadges, setShowBadges] = useState(false);
+  const earnedBadges = (myBadges.badges || []).filter(b => b.earned && b.compact !== false);
   const activeCount = active.data?.count || 0;
 
   useEffect(() => { refreshUser(); }, []); // eslint-disable-line
@@ -221,6 +226,7 @@ export default function ProfilePage() {
   const modals = (
     <>
       {/* ── MODALS ── */}
+      {showBadges && <BadgesSheet badges={myBadges.badges} onClose={() => setShowBadges(false)} />}
       {showPhoneVerify && (
         <PhoneVerifyModal
           onClose={() => setShowPhoneVerify(false)}
@@ -324,6 +330,10 @@ export default function ProfilePage() {
               </div>
               <h1 className="mt-4 text-xl font-semibold text-slate-900">{user?.name || 'Your profile'}</h1>
               <div className="mt-2"><Pill tone={kyc[1]}>{user?.kycStatus === 'verified' ? <UserCheck size={12} /> : <Shield size={12} />} {kyc[0]}</Pill></div>
+              <button type="button" onClick={() => setShowBadges(true)} className="mt-3 inline-flex items-center gap-2.5 h-9 px-2 rounded-lg hover:bg-slate-100" aria-label="View your badges">
+                {earnedBadges.length > 0 ? <BadgeRow badges={earnedBadges} max={5} size={26} /> : null}
+                <span className="text-[13px] font-semibold text-kb-600">{earnedBadges.length > 0 ? 'All badges' : 'See how to earn badges'}</span>
+              </button>
               <p className="mt-2 text-[13px] text-slate-500">
                 {[user?.city, memberSince && `Member since ${memberSince}`].filter(Boolean).join(' · ')}
               </p>
@@ -506,6 +516,10 @@ export default function ProfilePage() {
           <div className="min-w-0 flex-1">
             <h1 className="text-[20px] font-semibold text-slate-900 truncate">{user?.name || 'Your profile'}</h1>
             <div className="mt-1"><Pill tone={kycM[1]}>{user?.kycStatus === 'verified' ? <UserCheck size={12} /> : <Shield size={12} />} {kycM[0]}</Pill></div>
+            <button type="button" onClick={() => setShowBadges(true)} className="mt-2 inline-flex items-center gap-2 h-8 -ml-1 px-1 rounded-lg active:bg-slate-100" aria-label="View your badges">
+              {earnedBadges.length > 0 ? <BadgeRow badges={earnedBadges} max={5} size={24} /> : null}
+              <span className="text-[13px] font-semibold text-kb-600">{earnedBadges.length > 0 ? 'All badges' : 'See how to earn badges'}</span>
+            </button>
             <p className="text-[13px] text-slate-500 mt-1.5 truncate">
               {[user?.city, memberSince && `Joined ${memberSince}`].filter(Boolean).join(' · ')}
             </p>

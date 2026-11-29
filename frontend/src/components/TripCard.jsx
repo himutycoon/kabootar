@@ -7,6 +7,7 @@ import { MapPin, Trash2, MessageCircle, Star,
 import TravelerProfileModal from './TravelerProfileModal';
 import TripDetailModal from './TripDetailModal';
 import { formatTripDatesLong } from '../lib/tripDates';
+import { VerifiedOrBadges } from './Badges';
 
 const TRANSPORT_ICONS  = { train: Train, flight: Plane, bus: Bus, car: Car };
 const TRANSPORT_EMOJI  = { train: '🚂', flight: '✈️', bus: '🚌', car: '🚗' };
@@ -70,7 +71,6 @@ export default function TripCard({ trip, showDelete, onDelete, onEdit, onMarkFul
   const Icon       = TRANSPORT_ICONS[trip.transportMode] || Train;
   const traveler   = trip.userId;
   const isOwn      = traveler?._id === user?._id || trip.userId === user?._id;
-  const isVerified = traveler?.kycStatus === 'verified';
 
   // Departure → arrival string
   const dep = fmtTime(trip.departureTime);
@@ -146,11 +146,7 @@ https://app.kabutar.in`
                 <span className="min-w-0">
                   <span className="flex items-center gap-2 min-w-0">
                     <span className="text-sm font-semibold text-slate-900 truncate">{traveler.name}</span>
-                    {isVerified && (
-                      <span title="ID verified" aria-label="ID verified" className="text-emerald-600 shrink-0 inline-flex">
-                        <CheckCircle size={14} />
-                      </span>
-                    )}
+                    <VerifiedOrBadges user={traveler} size={18} />
                   </span>
                   <span className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5">
                     {traveler.totalRatings > 0 ? (
@@ -265,7 +261,7 @@ https://app.kabutar.in`
             <span className="flex-1 min-w-0">
               <span className="flex items-center gap-1.5 min-w-0">
                 <span className="text-[15px] font-semibold text-slate-900 truncate">{traveler.name}</span>
-                {isVerified && <CheckCircle size={15} className="text-emerald-600 shrink-0" aria-label="ID verified" />}
+                <VerifiedOrBadges user={traveler} size={20} />
               </span>
               <span className="flex items-center gap-1 text-[13px] text-slate-500">
                 {traveler.totalRatings > 0

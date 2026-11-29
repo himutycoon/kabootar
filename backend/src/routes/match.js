@@ -64,7 +64,7 @@ router.get('/trip/:tripId', protect, async (req, res) => {
       weight: { $lte: remainingWeight },
       status: 'open',
     })
-      .populate('userId', 'name maskedPhone rating totalRatings kycStatus createdAt')
+      .populate('userId', 'name maskedPhone rating totalRatings kycStatus tripsCompleted createdAt')
       .sort({ createdAt: -1 })
       .limit(20);
 

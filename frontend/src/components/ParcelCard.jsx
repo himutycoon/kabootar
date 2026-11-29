@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAuthGate } from '../hooks/useAuthGate';
 import { useEffect, useState } from 'react';
 import { pushBackHandler } from '../lib/backStack';
+import { VerifiedOrBadges } from './Badges';
 import { formatDistanceToNow, format } from 'date-fns';
 import { MapPin, Trash2, MessageCircle, Star, Zap, CheckCircle, IndianRupee, Edit2, FileText, Smartphone, Shirt, Package, CalendarDays, Image as ImageIcon, X } from 'lucide-react';
 
@@ -75,7 +76,6 @@ export default function ParcelCard({ parcel, showDelete, onDelete, onFindMatch, 
   const authGate   = useAuthGate();
   const sender     = parcel.userId;
   const isOwn      = sender?._id === user?._id || parcel.userId === user?._id;
-  const isVerified = sender?.kycStatus === 'verified';
 
   const handleShare = () => {
     shareToWA(
@@ -126,7 +126,7 @@ https://app.kabutar.in`
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5 min-w-0">
                   <span className="text-[13px] font-semibold text-slate-800 truncate">{sender.name}</span>
-                  {isVerified && <CheckCircle size={13} className="text-emerald-600 shrink-0" aria-label="ID verified" />}
+                  <VerifiedOrBadges user={sender} size={18} />
                 </span>
                 <span className="block text-xs text-slate-400 truncate">
                   {sender.totalRatings > 0 ? `★ ${sender.rating?.toFixed(1)} (${sender.totalRatings})` : 'No reviews yet'}{sender.city ? ` · ${sender.city}` : ''}
@@ -220,7 +220,7 @@ https://app.kabutar.in`
             <span className="flex-1 min-w-0">
               <span className="flex items-center gap-1.5 min-w-0">
                 <span className="text-[14px] font-semibold text-slate-900 truncate">{sender.name}</span>
-                {isVerified && <CheckCircle size={14} className="text-emerald-600 shrink-0" aria-label="ID verified" />}
+                <VerifiedOrBadges user={sender} size={20} />
               </span>
               <span className="block text-[13px] text-slate-500 truncate">
                 {sender.totalRatings > 0 ? `★ ${sender.rating?.toFixed(1)} (${sender.totalRatings})` : 'No reviews yet'}{sender.city ? ` · ${sender.city}` : ''}

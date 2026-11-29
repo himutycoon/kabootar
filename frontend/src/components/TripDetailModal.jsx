@@ -11,6 +11,7 @@ import { getTripDates, formatTripDatesLong } from '../lib/tripDates';
 import { Sheet } from './mobile/ui';
 import { m } from './mobile/styles';
 import TravelerProfileModal from './TravelerProfileModal';
+import { VerifiedOrBadges } from './Badges';
 
 const TRANSPORT_META = {
   train:  { icon: TrainFront, label: 'Train' },
@@ -38,7 +39,6 @@ export default function TripDetailModal({ trip, onClose }) {
   const traveller = trip.userId;
   const hasTraveller = traveller && typeof traveller === 'object';
   const isOwn     = traveller?._id === user?._id || trip.userId === user?._id;
-  const isVerified= traveller?.kycStatus === 'verified';
   const dep       = fmtTime(trip.departureTime);
   const arr       = fmtTime(trip.arrivalTime);
   const sod = new Date(); sod.setHours(0, 0, 0, 0);
@@ -168,7 +168,7 @@ export default function TripDetailModal({ trip, onClose }) {
               <span className="flex-1 min-w-0">
                 <span className="flex items-center gap-1.5">
                   <span className="text-[15px] font-semibold text-slate-900 truncate">{traveller.name}</span>
-                  {isVerified && <CheckCircle2 size={15} className="text-emerald-600 shrink-0" aria-label="ID verified" />}
+                  <VerifiedOrBadges user={traveller} size={20} />
                 </span>
                 <span className="flex items-center gap-1 text-[13px] text-slate-500 mt-0.5">
                   {traveller.totalRatings > 0
