@@ -51,7 +51,12 @@ const userSchema = new mongoose.Schema(
       parcelUpdates: { type: Boolean, default: true },
       routeAlerts:   { type: Boolean, default: true },
       announcements: { type: Boolean, default: true },
+      rewards:       { type: Boolean, default: true },
     },
+    // Referral programme
+    referralCode: { type: String, unique: true, sparse: true },
+    referredBy:   { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    points:       { type: Number, default: 0 },
     pendingDeletion:     { type: Boolean, default: false },
     deletionRequestedAt: { type: Date, default: null },
     banned:       { type: Boolean, default: false },

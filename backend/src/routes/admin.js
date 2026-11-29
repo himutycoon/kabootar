@@ -24,6 +24,7 @@ router.use((req, res, next) => {
 
 // Insights, system health, activity log and CSV exports
 router.use(require('./adminInsights'));
+router.use(require('./adminReferrals'));
 
 // POST /api/admin/promote
 // Lets the current user become admin with ADMIN_SECRET. Disabled unless

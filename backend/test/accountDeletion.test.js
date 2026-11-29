@@ -31,6 +31,8 @@ stub('src/models/Parcel.js', coll(db.parcels));
 stub('src/models/Message.js', coll(db.messages));
 stub('src/models/AppNotification.js', coll(db.notifs));
 stub('src/models/RouteAlert.js', coll(db.alerts));
+stub('src/models/Referral.js', coll([]));
+stub('src/models/PointsLedger.js', coll([]));
 const fa = require.resolve(path.join(ROOT, 'node_modules/firebase-admin'));
 require.cache[fa] = { id: fa, filename: fa, loaded: true, exports: {
   apps: [1],

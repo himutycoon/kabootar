@@ -5,6 +5,7 @@ const User = require('../models/User');
 const Trip = require('../models/Trip');
 const Parcel = require('../models/Parcel');
 const Message = require('../models/Message');
+const Referral = require('../models/Referral');
 const AdminLog = require('../models/AdminLog');
 const { adminOnly } = require('../middleware/admin');
 
@@ -28,7 +29,7 @@ router.get('/analytics', adminOnly, async (req, res) => {
       { $project: { _id: 0, from: '$_id.from', to: '$_id.to', count: 1 } },
     ]);
 
-    const [users, trips, parcels, completed, topTripRoutes, topParcelRoutes, topCities, messages, offers, accepted, speed] = await Promise.all([
+    const [users, trips, parcels, completed, topTripRoutes, topParcelRoutes, topCities, messages, offers, accepted, speed, referralsJoined, referralsQualified] = await Promise.all([
       perDay(User, {}, 'createdAt'),
       perDay(Trip, {}, 'createdAt'),
       perDay(Parcel, {}, 'createdAt'),
@@ -47,6 +48,8 @@ router.get('/analytics', adminOnly, async (req, res) => {
         { $match: { status: 'completed', completedAt: { $gte: since }, acceptedAt: { $ne: null } } },
         { $group: { _id: null, avgMs: { $avg: { $subtract: ['$completedAt', '$acceptedAt'] } } } },
       ]),
+      Referral.countDocuments({ createdAt: { $gte: since } }),
+      Referral.countDocuments({ status: 'qualified', qualifiedAt: { $gte: since } }),
     ]);
 
     const toMap = (rows) => new Map(rows.map(r => [r._id, r.n]));
@@ -58,7 +61,7 @@ router.get('/analytics', adminOnly, async (req, res) => {
       series.push({ date: key, users: mu.get(key) || 0, trips: mt.get(key) || 0, parcels: mp.get(key) || 0, completed: mc.get(key) || 0 });
     }
     const sum = (k) => series.reduce((s, r) => s + r[k], 0);
-    const totals = { users: sum('users'), trips: sum('trips'), parcels: sum('parcels'), completed: sum('completed'), messages, offers, accepted };
+    const totals = { users: sum('users'), trips: sum('trips'), parcels: sum('parcels'), completed: sum('completed'), messages, offers, accepted, referralsJoined, referralsQualified };
     res.json({
       days, series, totals,
       acceptRate: totals.parcels ? Math.round((accepted / totals.parcels) * 100) : null,
@@ -122,6 +125,8 @@ const EXPORTS = {
     cols: ['_id', 'name', 'phone', 'email', 'city', 'role', 'kycStatus', 'banned', 'isPhoneVerified', 'tripsCompleted', 'rating', 'totalRatings', 'createdAt'] },
   trips: { Model: Trip, select: 'fromCity toCity transportMode dates availableWeight pricePerKg status userId createdAt',
     cols: ['_id', 'fromCity', 'toCity', 'transportMode', 'dates', 'availableWeight', 'pricePerKg', 'status', 'userId', 'createdAt'] },
+  referrals: { Model: Referral, select: 'referrerId refereeId codeUsed status qualifiedAt rejectReason createdAt',
+    cols: ['_id', 'referrerId', 'refereeId', 'codeUsed', 'status', 'qualifiedAt', 'rejectReason', 'createdAt'] },
   parcels: { Model: Parcel, select: 'fromCity toCity weight itemType offeredPrice status neededBy userId travelerId createdAt acceptedAt completedAt',
     cols: ['_id', 'fromCity', 'toCity', 'weight', 'itemType', 'offeredPrice', 'status', 'neededBy', 'userId', 'travelerId', 'createdAt', 'acceptedAt', 'completedAt'] },
 };

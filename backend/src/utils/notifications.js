@@ -51,6 +51,7 @@ function categoryFor(type) {
   if (type === 'message') return 'messages';
   if (['route_alert', 'new_trip', 'parcel_request'].includes(type)) return 'routeAlerts';
   if (['broadcast', 'system', 'announcement'].includes(type)) return 'announcements';
+  if (['referral_joined', 'points_awarded'].includes(type)) return 'rewards';
   return 'parcelUpdates';
 }
 const allows = (user, type) => {

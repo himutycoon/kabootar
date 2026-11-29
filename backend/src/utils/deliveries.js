@@ -47,6 +47,7 @@ async function completeDelivery(parcel, io) {
   io?.to(travelerId).emit('delivery_confirmed', { parcelId: String(parcel._id), message: 'Delivery complete. Your delivery count is updated.' });
   io?.to(senderId).emit('parcel_completed', { parcelId: String(parcel._id) });
   promptReviews(parcel, senderId);
+  require('./referrals').qualifyReferralsFor(parcel).catch(() => {});
   return parcel;
 }
 

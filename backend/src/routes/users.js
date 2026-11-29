@@ -38,9 +38,12 @@ router.get('/me/badges', protect, async (req, res) => {
   try {
     const { computeBadges } = require('../utils/badges');
     const Trip = require('../models/Trip');
-    const tripsPosted = await Trip.countDocuments({ userId: req.user._id });
-    // Referral count joins in when the referral system exists
-    res.json({ badges: computeBadges(req.user, { tripsPosted, qualifiedReferrals: 0 }) });
+    const Referral = require('../models/Referral');
+    const [tripsPosted, qualifiedReferrals] = await Promise.all([
+      Trip.countDocuments({ userId: req.user._id }),
+      Referral.countDocuments({ referrerId: req.user._id, status: 'qualified' }),
+    ]);
+    res.json({ badges: computeBadges(req.user, { tripsPosted, qualifiedReferrals }) });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -67,8 +70,12 @@ router.get('/:id', async (req, res) => {
 
     const { computeBadges, topBadges } = require('../utils/badges');
     const Trip = require('../models/Trip');
-    const tripsPosted = await Trip.countDocuments({ userId: req.params.id });
-    const badges = topBadges(computeBadges({ ...user, tripsCompleted: Math.max(user.tripsCompleted || 0, deliveredCount) }, { tripsPosted }), 4);
+    const Referral = require('../models/Referral');
+    const [tripsPosted, qualifiedReferrals] = await Promise.all([
+      Trip.countDocuments({ userId: req.params.id }),
+      Referral.countDocuments({ referrerId: req.params.id, status: 'qualified' }),
+    ]);
+    const badges = topBadges(computeBadges({ ...user, tripsCompleted: Math.max(user.tripsCompleted || 0, deliveredCount) }, { tripsPosted, qualifiedReferrals }), 4);
     delete user.isPhoneVerified;
 
     res.json({ user: { ...user, reviews, deliveredCount, badges } });

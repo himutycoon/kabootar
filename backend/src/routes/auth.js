@@ -241,7 +241,7 @@ router.patch('/me/fcm-token', protect, async (req, res) => {
 // PATCH /api/auth/me/notification-prefs — { messages?, parcelUpdates?, routeAlerts?, announcements? }
 router.patch('/me/notification-prefs', protect, async (req, res) => {
   try {
-    const KEYS = ['messages', 'parcelUpdates', 'routeAlerts', 'announcements'];
+    const KEYS = ['messages', 'parcelUpdates', 'routeAlerts', 'announcements', 'rewards'];
     const user = await User.findById(req.user._id).select('notificationPrefs fcmToken city');
     const before = { ...(user.notificationPrefs?.toObject?.() || user.notificationPrefs || {}) };
     for (const k of KEYS) {
