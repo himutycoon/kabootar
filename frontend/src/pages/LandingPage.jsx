@@ -7,6 +7,13 @@ import {
 } from 'lucide-react';
 import { BrandLogo, PlayStoreBadge } from '../components/desktop/BrandLogo';
 import { PLAY_STORE_URL, SUPPORT_EMAIL } from '../lib/links';
+import HeroScene from '../components/landing/HeroScene';
+import RouteStory from '../components/landing/RouteStory';
+import PhoneMockup from '../components/landing/PhoneMockup';
+import TiltCard from '../components/landing/TiltCard';
+import Reveal from '../components/landing/Reveal';
+import LiveStats from '../components/landing/LiveStats';
+import { startSmoothScroll, scrollToSection } from '../components/landing/smooth';
 
 const NAV = [
   ['top',        'Home'],
@@ -19,7 +26,7 @@ const NAV = [
 
 const scrollTo = (id) => (e) => {
   e?.preventDefault();
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  scrollToSection(id);
 };
 
 // ── Hero illustration: a traveller with luggage carrying a parcel between two cities
@@ -89,63 +96,26 @@ function HeroIllustration() {
   );
 }
 
-// ── Phone preview for the download section (no data — just the app's shape)
-function PhonePreview() {
-  return (
-    <div className="mx-auto w-[260px] rounded-[38px] bg-slate-900 p-2.5 shadow-[0_30px_60px_-20px_rgba(15,23,42,0.45)]" aria-hidden="true">
-      <div className="rounded-[30px] bg-[#FAF9F7] overflow-hidden h-[500px]">
-        <div className="flex justify-center pt-2"><div className="w-20 h-5 rounded-full bg-slate-900" /></div>
-        <div className="px-4 pt-3 flex items-center gap-2">
-          <img src="/brand/logo-64.png" alt="" className="w-6 h-6 rounded-md" />
-          <span className="text-sm font-bold text-slate-900">Kabutar</span>
-        </div>
-        <div className="mx-4 mt-4 bg-white border border-slate-200 rounded-2xl p-3 space-y-2">
-          <div className="flex bg-slate-100 rounded-lg p-0.5 text-[10px] font-semibold">
-            <span className="flex-1 text-center py-1 rounded-md bg-white text-slate-900">Travellers</span>
-            <span className="flex-1 text-center py-1 text-slate-500">Parcels</span>
-          </div>
-          <div className="flex items-center gap-2 border border-slate-200 rounded-lg px-2.5 py-2 text-[11px] text-slate-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-kb-500" /> From
-          </div>
-          <div className="flex items-center gap-2 border border-slate-200 rounded-lg px-2.5 py-2 text-[11px] text-slate-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-slate-900" /> To
-          </div>
-          <div className="bg-kb-500 text-white text-[11px] font-semibold text-center rounded-lg py-2">Find travellers</div>
-        </div>
-        <div className="mx-4 mt-4 space-y-2.5">
-          {[0, 1, 2].map(i => (
-            <div key={i} className="bg-white border border-slate-200 rounded-xl p-3 flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-slate-100" />
-              <div className="flex-1 space-y-1.5">
-                <div className="h-2 rounded bg-slate-200 w-2/3" />
-                <div className="h-2 rounded bg-slate-100 w-1/2" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function SectionIntro({ eyebrow, title, body, center, inverted }) {
   return (
-    <div className={center ? 'text-center max-w-2xl mx-auto' : 'max-w-xl'}>
+    <Reveal className={center ? 'text-center max-w-2xl mx-auto' : 'max-w-xl'}>
       {eyebrow && <p className={`text-[13px] font-semibold tracking-wide uppercase ${inverted ? 'text-kb-300' : 'text-kb-600'}`}>{eyebrow}</p>}
       <h2 className={`mt-2 text-3xl lg:text-[40px] font-semibold tracking-[-0.025em] leading-[1.15] ${inverted ? 'text-white' : 'text-slate-900'}`}>{title}</h2>
       {body && <p className={`mt-4 text-base lg:text-lg leading-relaxed ${inverted ? 'text-slate-300' : 'text-slate-600'}`}>{body}</p>}
-    </div>
+    </Reveal>
   );
 }
 
 function Feature({ icon, title, body }) {
   const Icon = icon;
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-6">
-      <span className="w-10 h-10 rounded-xl bg-kb-50 text-kb-600 flex items-center justify-center"><Icon size={19} /></span>
-      <h3 className="mt-4 text-[15px] font-semibold text-slate-900">{title}</h3>
-      <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{body}</p>
-    </div>
+    <Reveal className="h-full">
+      <TiltCard className="bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-[0_22px_44px_-20px_rgba(15,23,42,0.28)] transition-shadow">
+        <span className="w-10 h-10 rounded-xl bg-kb-50 text-kb-600 flex items-center justify-center" style={{ transform: 'translateZ(24px)' }}><Icon size={19} /></span>
+        <h3 className="mt-4 text-[15px] font-semibold text-slate-900">{title}</h3>
+        <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{body}</p>
+      </TiltCard>
+    </Reveal>
   );
 }
 
@@ -180,7 +150,7 @@ const FAQS = [
   ['How is the price decided?',
    'Travellers set a price per kg on each trip, and senders can suggest a price when posting a parcel. The final amount is agreed and paid directly between sender and traveller.'],
   ['How do handovers work?',
-   'Meet at the place you agreed in chat. Pickup and delivery can be confirmed in the app with one-time codes, and the sender confirms receipt once the parcel arrives.'],
+   'Meet at the place you agreed in chat. The sender shows a one-time code made in the app and the traveller enters it to confirm pickup. The same happens on delivery, and entering the delivery code completes the order.'],
   ['What shouldn’t I send?',
    'Anything illegal, hazardous, or restricted on the traveller’s mode of transport. Travellers should always see what they are carrying. The Terms list the rules in full.'],
   ['Where is Kabutar available?',
@@ -192,6 +162,8 @@ export default function LandingPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [openFaq, setOpenFaq]   = useState(0);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 8);
+
+  useEffect(() => startSmoothScroll(), []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -250,8 +222,11 @@ export default function LandingPage() {
       </header>
 
       {/* ── Hero ── */}
-      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 lg:pt-20 pb-16 lg:pb-24 grid lg:grid-cols-[1.05fr_1fr] gap-12 lg:gap-16 items-center">
-        <div>
+      <div className="relative overflow-hidden">
+      <div aria-hidden="true" className="pointer-events-none absolute -top-40 -right-40 w-[620px] h-[620px] rounded-full bg-[radial-gradient(circle,rgba(255,107,10,0.16),transparent_65%)]" />
+      <div aria-hidden="true" className="pointer-events-none absolute top-1/2 -left-48 w-[520px] h-[520px] rounded-full bg-[radial-gradient(circle,rgba(255,208,171,0.35),transparent_65%)]" />
+      <section className="relative max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 lg:pt-20 pb-16 lg:pb-24 grid lg:grid-cols-[1.05fr_1fr] gap-12 lg:gap-16 items-center">
+        <Reveal>
           <span className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-700 bg-white border border-slate-200 rounded-full pl-2.5 pr-3.5 py-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-kb-500" /> Connecting travellers and senders across India
           </span>
@@ -275,11 +250,12 @@ export default function LandingPage() {
             <PlayStoreBadge height={58} />
             <span className="text-[13px] text-slate-500 leading-snug">Also on Android.<br />Same account, same trips.</span>
           </div>
-        </div>
-        <div className="max-w-[560px] w-full mx-auto lg:mx-0">
-          <HeroIllustration />
+        </Reveal>
+        <div className="max-w-[580px] w-full mx-auto lg:mx-0">
+          <HeroScene fallback={<HeroIllustration />} />
         </div>
       </section>
+      </div>
 
       {/* ── Feature strip (product facts, not metrics) ── */}
       <section className="border-y border-slate-200 bg-white">
@@ -296,6 +272,11 @@ export default function LandingPage() {
           ))}
         </div>
       </section>
+
+      <LiveStats />
+
+      {/* ── Scroll story ── */}
+      <RouteStory />
 
       {/* ── How it works ── */}
       <section id="how" className="scroll-mt-16 max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28">
@@ -366,14 +347,16 @@ export default function LandingPage() {
               [CircleUser,    'Traveller profiles',    'Check verification status, completed deliveries, ratings and reviews before handing anything over.'],
               [Star,          'Ratings and reviews',   'Reviews can only be left after a completed delivery, so feedback reflects real handovers.'],
               [MessageSquare, 'In-app messaging',      'Agree on the details in Kabutar chat before you meet in person.'],
-              [KeyRound,      'Handover verification', 'Travellers add pickup and delivery photos and confirm handovers with one-time codes. Senders confirm receipt.'],
+              [KeyRound,      'Handover verification', 'Pickup and delivery are confirmed in person with one-time codes made in the app. Entering the delivery code completes the order.'],
               [Flag,          'Report, block and support', 'Report or block a user from their profile. Reports go to the Kabutar team for review.'],
             ].map(([icon, title, body]) => (
-              <div key={title} className="rounded-2xl border border-slate-700/80 bg-slate-800/40 p-6">
-                {createElement(icon, { size: 20, className: 'text-kb-300' })}
-                <h3 className="mt-4 text-[15px] font-semibold text-white">{title}</h3>
-                <p className="mt-1.5 text-sm text-slate-300 leading-relaxed">{body}</p>
-              </div>
+              <Reveal key={title} className="h-full">
+                <TiltCard glare="rgba(255,255,255,0.07)" className="rounded-2xl border border-slate-700/80 bg-slate-800/40 p-6">
+                  <span style={{ display: 'inline-block', transform: 'translateZ(22px)' }}>{createElement(icon, { size: 20, className: 'text-kb-300' })}</span>
+                  <h3 className="mt-4 text-[15px] font-semibold text-white">{title}</h3>
+                  <p className="mt-1.5 text-sm text-slate-300 leading-relaxed">{body}</p>
+                </TiltCard>
+              </Reveal>
             ))}
           </div>
           <p className="mt-8 text-sm text-slate-400 max-w-3xl leading-relaxed">
@@ -434,7 +417,7 @@ export default function LandingPage() {
             </div>
           </div>
           <div className="bg-kb-50 h-full flex items-center justify-center py-12 lg:py-16 px-6">
-            <PhonePreview />
+            <PhoneMockup screen="search" />
           </div>
         </div>
       </section>

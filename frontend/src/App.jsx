@@ -21,7 +21,8 @@ const AdminPage = lazy(() => import('./pages/AdminPage'));
 const ExplorePage = lazy(() => import('./pages/ExplorePage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 const DeleteAccountPage = lazy(() => import('./pages/DeleteAccountPage'));
-import LandingPage from './pages/LandingPage';
+// The landing page (3D and scroll animation) is only for website visitors; the Android app never loads it
+const LandingPage = lazy(() => import('./pages/LandingPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 import { handleBackOverlay } from './lib/backStack';
