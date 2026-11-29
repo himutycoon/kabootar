@@ -18,11 +18,17 @@ export default function AdminPage() {
   // The cached user in localStorage can carry a stale role (e.g. promoted via DB or by
   // another admin) — re-fetch from the server before deciding whether to show the panel.
   const [checking, setChecking] = useState(!!user);
+  const [why, setWhy] = useState(null); // why this account is not an admin, from the server
 
   useEffect(() => {
     if (!user) return;
     refreshUser().finally(() => setChecking(false));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const notAdmin = !!user && !checking && user.role !== 'admin';
+  useEffect(() => {
+    if (notAdmin) api.get('/auth/me/admin-status').then(r => setWhy(r.data)).catch(() => {});
+  }, [notAdmin]);
 
   if (!user) return <Navigate to="/login" state={{ from: '/admin' }} replace />;
   if (checking) {
@@ -42,7 +48,11 @@ export default function AdminPage() {
           <p className="mt-1 text-[15px] font-semibold text-slate-900">{user.name}</p>
           <p className="text-[13px] text-slate-500">{[user.phone && !String(user.phone).startsWith('google_') ? user.phone : null, user.email].filter(Boolean).join(' · ') || 'Google account'}</p>
           <p className="mt-4 text-[13px] text-slate-600 leading-relaxed text-left bg-slate-50 rounded-xl p-3">
-            Admin access is given to the owner's phone number or Google email, which is set once on the server. If this should be your admin account, ask whoever manages the server to add it, then sign out and back in.
+            {!why ? 'Checking why…'
+              : !why.allowlistConfigured ? 'The server has no admin list yet. ADMIN_PHONES or ADMIN_EMAILS is missing, or the server has not restarted since it was added.'
+              : (!why.phoneVerified && !why.hasEmail) ? "This account has no verified phone or email, so it can't be matched to the admin list. Sign in with the phone number or Google account you listed."
+              : (!why.phoneListed && !why.emailListed) ? `This account's ${why.phoneVerified ? 'verified phone number' : 'email'} is not on the admin list. Check how it is written in ADMIN_PHONES or ADMIN_EMAILS, for example +919680739559. Then sign out and sign in again.`
+              : 'This account is on the admin list. Sign out and sign in again to refresh your access.'}
           </p>
           <PromoteForm onPromoted={() => window.location.reload()} />
           <button onClick={async () => { await logout(); navigate('/login', { state: { from: '/admin' } }); }}

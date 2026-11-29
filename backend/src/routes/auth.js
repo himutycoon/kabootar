@@ -25,11 +25,24 @@ const initFirebase = () => {
 
 // Owner accounts: a Firebase-verified phone or email listed in ADMIN_PHONES / ADMIN_EMAILS
 // (comma-separated, set in the server settings) is an admin.
-const csv = (v) => String(v || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+// Settings may be written as +919680739559, 9680739559, +91 96807 39559 or with quotes. Entries are
+// separated by commas, semicolons or new lines. Phones match on their last 10 digits.
+const entries = (v) => String(v || '').split(/[,;\n]+/).map(x => x.replace(/["']/g, '').trim()).filter(Boolean);
+const last10 = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+function adminListing(verifiedPhone, verifiedEmail) {
+  const phones = entries(process.env.ADMIN_PHONES).map(last10).filter(p => p.length === 10);
+  const emails = entries(process.env.ADMIN_EMAILS).map(e => e.toLowerCase());
+  const p = last10(verifiedPhone);
+  return {
+    allowlistConfigured: phones.length + emails.length > 0,
+    phoneListed: p.length === 10 && phones.includes(p),
+    emailListed: !!verifiedEmail && emails.includes(String(verifiedEmail).toLowerCase()),
+  };
+}
+// Owner accounts: a Firebase-verified phone or email on the admin list is an admin.
 async function grantAdminIfListed(user, verifiedPhone, verifiedEmail) {
-  const listed = (verifiedPhone && csv(process.env.ADMIN_PHONES).includes(String(verifiedPhone).toLowerCase()))
-    || (verifiedEmail && csv(process.env.ADMIN_EMAILS).includes(String(verifiedEmail).toLowerCase()));
-  if (listed && user.role !== 'admin') {
+  const l = adminListing(verifiedPhone, verifiedEmail);
+  if ((l.phoneListed || l.emailListed) && user.role !== 'admin') {
     user.role = 'admin';
     await User.updateOne({ _id: user._id }, { role: 'admin' });
     console.log(`Admin access granted to user ${user._id}`);
@@ -143,6 +156,12 @@ router.post('/profile', async (req, res) => {
 
 // GET /api/auth/me
 const { protect } = require('../middleware/auth');
+// GET /api/auth/me/admin-status — why this account is or isn't an admin (about the caller only)
+router.get('/me/admin-status', protect, async (req, res) => {
+  const l = adminListing(req.user.isPhoneVerified ? req.user.phone : '', req.user.email);
+  res.json({ role: req.user.role, ...l, phoneVerified: !!req.user.isPhoneVerified, hasEmail: !!req.user.email });
+});
+
 router.get('/me', protect, async (req, res) => {
   // Phone counts only once verified by OTP; email is only ever stored from a verified Google sign-in
   await grantAdminIfListed(req.user, req.user.isPhoneVerified ? req.user.phone : '', req.user.email).catch(() => {});

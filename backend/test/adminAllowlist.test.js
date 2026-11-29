@@ -41,3 +41,24 @@ test('only a Firebase-verified phone or email on the allowlist becomes admin', a
   const again = await login({ uid: 'b', phone_number: '+912222222222' });
   assert.equal(again.role, 'user', 'staying a normal user on later sign-ins');
 });
+
+test('the admin list tolerates the ways people write phone numbers', async (t) => {
+  const srv = await serve(app);
+  t.after(srv.close);
+  const login = async (phone) => {
+    decoded = { uid: 'fmt-' + Math.random(), phone_number: phone };
+    const r = await fetch(srv.url + '/auth/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: 'x', name: 'N' }) });
+    return (await r.json()).user.role;
+  };
+  const original = process.env.ADMIN_PHONES;
+  try {
+    for (const written of ['9680739559', '+91 96807 39559', '"+919680739559"', ' +91-9680739559 ', '+911111111111; +919680739559', '+911111111111\n+919680739559']) {
+      process.env.ADMIN_PHONES = written;
+      assert.equal(await login('+919680739559'), 'admin', `written as: ${JSON.stringify(written)}`);
+    }
+    process.env.ADMIN_PHONES = '9680739550'; // one digit different
+    assert.equal(await login('+919680739559'), 'user', 'a different number never matches');
+    process.env.ADMIN_PHONES = '';
+    assert.equal(await login('+919680739559'), 'user', 'an empty list grants nothing');
+  } finally { process.env.ADMIN_PHONES = original; }
+});
