@@ -159,7 +159,10 @@ function navigateFromData(data = {}) {
 
 function screenFor(type, data = {}) {
   switch (type) {
-    case 'message':              return data.senderId ? `/chat/${data.senderId}` : '/messages';
+    case 'message':
+    case 'booking_request':      return data.senderId ? `/chat/${data.senderId}` : '/messages';
+    case 'trip_status':          return '/my-parcels';
+    case 'match':                return data.tripId ? '/trips' : '/parcels';
     case 'parcel_accepted':
     case 'delivered':
     case 'parcel_request':

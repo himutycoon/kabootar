@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAuthGate } from '../hooks/useAuthGate';
 import { MapPin, Trash2, MessageCircle, Star,
-         Train, Plane, Bus, Car, CheckCircle, ChevronRight, Clock, Edit2, ExternalLink } from 'lucide-react';
+         Train, Plane, Bus, Car, CheckCircle, Clock, Edit2, Send } from 'lucide-react';
 import TravelerProfileModal from './TravelerProfileModal';
 import TripDetailModal from './TripDetailModal';
+import BookingRequestSheet from './BookingRequestSheet';
 import { formatTripDatesLong } from '../lib/tripDates';
 import { VerifiedOrBadges } from './Badges';
 
@@ -67,6 +68,8 @@ export default function TripCard({ trip, showDelete, onDelete, onEdit, onMarkFul
   const authGate   = useAuthGate();
   const [showProfile, setShowProfile] = useState(false);
   const [showDetail,  setShowDetail]  = useState(false);
+  const [showRequest, setShowRequest] = useState(false);
+  const openRequest = () => authGate(() => setShowRequest(true));
 
   const Icon       = TRANSPORT_ICONS[trip.transportMode] || Train;
   const traveler   = trip.userId;
@@ -115,6 +118,7 @@ https://app.kabutar.in`
       {showDetail && !isPast && (
         <TripDetailModal trip={trip} onClose={() => setShowDetail(false)} />
       )}
+      {showRequest && !isPast && !isOwn && <BookingRequestSheet trip={trip} onClose={() => setShowRequest(false)} />}
     </>
   );
 
@@ -203,9 +207,9 @@ https://app.kabutar.in`
                   className={`${actBtn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>
                   <MessageCircle size={14} /> Chat
                 </button>
-                <button type="button" onClick={() => setShowDetail(true)}
+                <button type="button" onClick={openRequest}
                   className={`${actBtn} bg-kb-500 hover:bg-kb-600 text-white`}>
-                  View <ChevronRight size={14} />
+                  <Send size={14} /> Request
                 </button>
               </>
             )}
@@ -311,8 +315,8 @@ https://app.kabutar.in`
           <div className="grid grid-cols-2 gap-2 mt-4" onClick={e => e.stopPropagation()}>
             <button type="button" onClick={() => authGate(() => navigate(`/chat/${traveler._id}`))}
               className={`${sBtn} border border-slate-200 text-slate-800 active:bg-slate-50`}><MessageCircle size={16} /> Chat</button>
-            <button type="button" onClick={() => setShowDetail(true)}
-              className={`${sBtn} bg-kb-500 active:bg-kb-600 text-white`}>View trip <ChevronRight size={16} /></button>
+            <button type="button" onClick={openRequest}
+              className={`${sBtn} bg-kb-500 active:bg-kb-600 text-white`}><Send size={15} /> Request to send</button>
           </div>
         ) : isOwn && (onMarkFull || onEdit || showDelete) ? (
           <div className="flex gap-2 mt-4" onClick={e => e.stopPropagation()}>

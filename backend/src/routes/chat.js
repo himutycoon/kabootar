@@ -121,6 +121,65 @@ router.post('/:userId/image', protect, upload.single('image'), async (req, res) 
   }
 });
 
+// POST /api/chat/request-trip/:tripId { parcelId, amount } — a sender asks a traveller to carry one
+// of their open parcels on this trip. Arrives in chat as a normal offer the traveller can accept.
+router.post('/request-trip/:tripId', protect, async (req, res) => {
+  try {
+    const Trip = require('../models/Trip');
+    const Parcel = require('../models/Parcel');
+    const { cityKey } = require('../utils/cityKey');
+    const { getCommittedWeight } = require('../utils/tripCapacity');
+    const { notify } = require('../utils/notifications');
+    const amount = Math.round(Number(req.body?.amount));
+    if (!(amount > 0) || amount > 100000) return res.status(400).json({ message: 'Enter a price between ₹1 and ₹1,00,000' });
+
+    const trip = await Trip.findById(req.params.tripId);
+    if (!trip || trip.status !== 'active') return res.status(404).json({ message: 'This trip is no longer available' });
+    const travellerId = String(trip.userId);
+    if (travellerId === String(req.user._id)) return res.status(400).json({ message: 'This is your own trip' });
+    if (await isBlockedBetween(req.user._id, travellerId)) return res.status(403).json({ message: "You can't message this user." });
+
+    const parcel = await Parcel.findById(req.body?.parcelId);
+    if (!parcel || String(parcel.userId) !== String(req.user._id)) return res.status(404).json({ message: 'Parcel not found' });
+    if (parcel.status !== 'open') return res.status(400).json({ message: 'This parcel already has a traveller or is finished' });
+    if (cityKey(parcel.fromCity) !== cityKey(trip.fromCity) || cityKey(parcel.toCity) !== cityKey(trip.toCity))
+      return res.status(400).json({ message: `This trip goes ${trip.fromCity} → ${trip.toCity}, but your parcel is ${parcel.fromCity} → ${parcel.toCity}` });
+    const room = trip.availableWeight - await getCommittedWeight(trip._id);
+    if (parcel.weight > room) return res.status(400).json({ message: `The traveller has ${Math.max(0, room)} kg of space left; your parcel is ${parcel.weight} kg` });
+
+    const already = await Message.exists({ senderId: req.user._id, receiverId: travellerId, parcelId: parcel._id, type: 'offer', offerStatus: 'pending' });
+    if (already) return res.status(409).json({ message: 'You already sent this traveller a request for this parcel' });
+
+    const message = await Message.create({
+      senderId: req.user._id,
+      receiverId: travellerId,
+      text: `Booking request: ${parcel.weight} kg of ${parcel.itemType}, ${parcel.fromCity} → ${parcel.toCity}. ${parcel.description}`.slice(0, 500),
+      type: 'offer',
+      amount,
+      parcelId: parcel._id,
+      offerStatus: 'pending',
+    });
+
+    if (req.io) {
+      const roomId = [String(req.user._id), travellerId].sort().join('_');
+      req.io.to(roomId).emit('receive_message', {
+        _id: message._id, senderId: req.user._id, receiverId: travellerId, text: message.text, type: 'offer',
+        amount, imageUrl: null, parcelId: parcel._id, offerStatus: 'pending', timestamp: message.timestamp,
+      });
+    }
+    notify(travellerId, {
+      title: `Booking request from ${req.user.name?.split(' ')[0] || 'a sender'}`,
+      body: `₹${amount} to carry ${parcel.weight} kg ${parcel.fromCity} → ${parcel.toCity}. Accept or reply in chat.`,
+      type: 'parcel',
+      data: { type: 'booking_request', senderId: String(req.user._id), parcelId: String(parcel._id), screen: `/chat/${req.user._id}` },
+    }).catch(() => {});
+
+    res.status(201).json({ message, travellerId });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 // POST /api/chat/:userId
 router.post('/:userId', protect, async (req, res) => {
   try {

@@ -42,6 +42,11 @@ const parcelSchema = new mongoose.Schema(
     deliveryPhotoUrl: { type: String, default: '' },
     senderReviewed:   { type: Boolean, default: false },
     travelerReviewed: { type: Boolean, default: false },
+    // Traveller's live status after pickup: departed -> reached -> out_for_delivery
+    tracking: {
+      type: [{ stage: { type: String, enum: ['departed', 'reached', 'out_for_delivery'] }, at: { type: Date, default: Date.now }, _id: false }],
+      default: [],
+    },
   },
   { timestamps: true }
 );

@@ -199,6 +199,8 @@ router.post('/', protect, async (req, res) => {
         body:  `${req.user.name} has ${trip.availableWeight} kg of space at ₹${trip.pricePerKg}/kg.`,
         data:  { tripId: String(trip._id), screen: '/trips' },
       }).catch(() => {});
+      // Senders whose open parcel this trip can carry
+      require('../utils/smartMatch').notifyMatchesForTrip(trip, req.user).catch(err => console.error('[match]', err.message));
     });
 
     res.status(201).json({ trip });

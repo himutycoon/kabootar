@@ -83,8 +83,8 @@ export default function TripsPage() {
   const [showModal,  setShowModal]  = useState(false);
   const [editingTrip,setEditingTrip]= useState(null);
   const [search,     setSearch]     = useState({
-    from: location.state?.from || '',
-    to:   location.state?.to   || '',
+    from: location.state?.from || new URLSearchParams(location.search).get('from') || '',
+    to:   location.state?.to   || new URLSearchParams(location.search).get('to')   || '',
     date: location.state?.date || '',
   });
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'nearby' | 'recent'

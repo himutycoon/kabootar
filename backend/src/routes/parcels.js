@@ -65,6 +65,17 @@ router.get('/', optionalAuth, async (req, res) => {
   }
 });
 
+// GET /api/parcels/price-suggestion?from=&to=&weight= — a fair range from real deals on the route
+router.get('/price-suggestion', optionalAuth, async (req, res) => {
+  try {
+    const { suggestPrice } = require('../utils/smartMatch');
+    const suggestion = await suggestPrice({ fromCity: req.query.from, toCity: req.query.to, weight: req.query.weight });
+    res.json({ suggestion });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 // GET /api/parcels/my - My parcels (as sender OR traveler)
 router.get('/my', protect, async (req, res) => {
   try {
@@ -151,6 +162,8 @@ router.post('/', protect, async (req, res) => {
         body:  `${itemEmoji[itemType] || '📦'} ${weight}kg ${itemType} needs carrying`,
         data:  { type: 'parcel_request', parcelId: String(parcel._id) },
       });
+      // Travellers with an upcoming trip on this route and room for it
+      require('../utils/smartMatch').notifyMatchesForParcel(parcel, req.user).catch(err => console.error('[match]', err.message));
     });
 
     res.status(201).json({ parcel });
@@ -399,6 +412,43 @@ router.delete('/:id', protect, async (req, res) => {
     }
     await parcel.deleteOne();
     res.json({ message: 'Parcel deleted' });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+// POST /api/parcels/:id/tracking { stage } — the traveller shares where the parcel is
+const TRACK_STAGES = ['departed', 'reached', 'out_for_delivery'];
+router.post('/:id/tracking', protect, async (req, res) => {
+  try {
+    const { stage } = req.body || {};
+    if (!TRACK_STAGES.includes(stage)) return res.status(400).json({ message: 'Unknown trip status' });
+    const parcel = await Parcel.findById(req.params.id);
+    if (!parcel) return res.status(404).json({ message: 'Parcel not found' });
+    if (String(parcel.travelerId) !== String(req.user._id))
+      return res.status(403).json({ message: 'Only the traveller carrying this parcel can update its status' });
+    if (!['picked', 'in_transit'].includes(parcel.status))
+      return res.status(400).json({ message: 'Trip status can be shared after pickup and before delivery' });
+    const done = (parcel.tracking || []).map(t => t.stage);
+    const last = done.length ? TRACK_STAGES.indexOf(done[done.length - 1]) : -1;
+    if (TRACK_STAGES.indexOf(stage) <= last) return res.status(400).json({ message: 'That status was already shared' });
+
+    parcel.tracking.push({ stage, at: new Date() });
+    await parcel.save();
+
+    const first = req.user.name?.split(' ')[0] || 'Your traveller';
+    const text = {
+      departed: [`On the way from ${parcel.fromCity}`, `${first} has left ${parcel.fromCity} with your parcel.`],
+      reached: [`Reached ${parcel.toCity}`, `${first} has reached ${parcel.toCity} with your parcel.`],
+      out_for_delivery: ['Out for delivery', `${first} is on the way to hand over your parcel. Keep the delivery code ready.`],
+    }[stage];
+    notify(parcel.userId, {
+      title: text[0], body: text[1], type: 'parcel',
+      data: { type: 'trip_status', stage, parcelId: String(parcel._id), screen: '/my-parcels' },
+    }).catch(() => {});
+    req.io?.to(String(parcel.userId)).emit('parcel_tracking', { parcelId: String(parcel._id), stage });
+
+    res.json({ tracking: parcel.tracking });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

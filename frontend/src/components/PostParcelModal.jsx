@@ -10,6 +10,8 @@ import WeightCalculator from './WeightCalculator';
 import { useServiceArea } from '../context/ServiceAreaContext';
 import { Sheet, StepProgress, Field, PickerInput } from './mobile/ui';
 import { m } from './mobile/styles';
+import PriceHint from './PriceHint';
+import usePriceSuggestion from '../hooks/usePriceSuggestion';
 
 const STEPS = ['Route', 'Parcel', 'Weight & price', 'Review'];
 const ITEM_TYPES = [
@@ -58,6 +60,7 @@ export default function PostParcelModal({ onClose, onSuccess, initialData = null
   const [posted,   setPosted]   = useState(null);
 
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setErrors(e => ({ ...e, [k]: undefined })); };
+  const suggestion = usePriceSuggestion(form.fromCity, form.toCity, form.weight);
 
   const validators = [
     () => {
@@ -282,6 +285,7 @@ export default function PostParcelModal({ onClose, onSuccess, initialData = null
                   value={form.offeredPrice} onChange={e => set('offeredPrice', e.target.value)} />
               </div>
             </Field>
+            <PriceHint suggestion={suggestion} current={form.offeredPrice} onUse={v => set('offeredPrice', String(v))} />
           </>
         )}
 

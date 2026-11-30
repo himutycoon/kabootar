@@ -69,8 +69,8 @@ export default function ParcelsPage() {
   const [matchParcel,  setMatchParcel]  = useState(null);
   const [editingParcel,setEditingParcel]= useState(null);
   const [search,      setSearch]      = useState({
-    from: routerLoc.state?.from || '',
-    to:   routerLoc.state?.to   || '',
+    from: routerLoc.state?.from || new URLSearchParams(routerLoc.search).get('from') || '',
+    to:   routerLoc.state?.to   || new URLSearchParams(routerLoc.search).get('to')   || '',
   });
   const [activeFilter,setActiveFilter]= useState('all');
 

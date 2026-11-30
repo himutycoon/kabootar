@@ -5,7 +5,7 @@ const { notify } = require('./notifications');
 const { getCommittedWeight } = require('./tripCapacity');
 
 const same = (a, b) => String(a?._id || a || '') === String(b?._id || b || '');
-const lower = (s) => String(s || '').trim().toLowerCase();
+const { cityKey } = require('./cityKey');
 
 // An offer is about one parcel; the sender must be one of the two chatting people.
 // Returns { parcel } or { error }.
@@ -26,8 +26,9 @@ async function validateOfferParcel(parcelId, fromUserId, toUserId, amount) {
 // The traveller's active trip on the parcel's route with room for it, soonest first
 async function findCarryingTrip(travellerId, parcel) {
   const trips = await Trip.find({ userId: travellerId, status: 'active' });
+  const from = cityKey(parcel.fromCity), to = cityKey(parcel.toCity);
   const matching = trips
-    .filter(t => lower(t.fromCity) === lower(parcel.fromCity) && lower(t.toCity) === lower(parcel.toCity))
+    .filter(t => cityKey(t.fromCity) === from && cityKey(t.toCity) === to)
     .sort((a, b) => (a.dates?.[0] || 0) - (b.dates?.[0] || 0));
   for (const trip of matching) {
     const committed = await getCommittedWeight(trip._id);

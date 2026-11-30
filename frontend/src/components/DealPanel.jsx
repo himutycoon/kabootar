@@ -6,6 +6,7 @@ import api from '../lib/api';
 import OtpVerifyModal from './OtpVerifyModal';
 import HandoverCodeCard from './HandoverCodeCard';
 import { m } from './mobile/styles';
+import TripStatus from './TripStatus';
 
 const STEPS = ['Deal agreed', 'Pickup', 'Delivery', 'Complete'];
 const stepIndex = { accepted: 1, picked: 2, in_transit: 2, delivered: 3, completed: 4 };
@@ -98,6 +99,7 @@ export default function DealPanel({ parcel, meId, onChanged, variant = 'chat' })
       )}
 
       {hint && <p className="mt-3 text-[13px] text-slate-600 leading-relaxed">{hint}</p>}
+      <TripStatus key={`${parcel._id}-${(parcel.tracking || []).length}`} parcel={parcel} iAmSender={iAmSender} onChanged={onChanged} />
       {iAmSender && ['accepted', 'picked', 'in_transit'].includes(parcel.status) && (
         <div className="mt-3"><HandoverCodeCard key={codeType} parcel={parcel} type={codeType} /></div>
       )}

@@ -49,7 +49,7 @@ const ESSENTIAL_TYPES = new Set(['kyc', 'pickup_code', 'delivery_code', 'account
 function categoryFor(type) {
   if (!type || ESSENTIAL_TYPES.has(type)) return null;
   if (type === 'message') return 'messages';
-  if (['route_alert', 'new_trip', 'parcel_request'].includes(type)) return 'routeAlerts';
+  if (['route_alert', 'new_trip', 'parcel_request', 'match'].includes(type)) return 'routeAlerts';
   if (['broadcast', 'system', 'announcement'].includes(type)) return 'announcements';
   if (['referral_joined', 'points_awarded'].includes(type)) return 'rewards';
   return 'parcelUpdates';
