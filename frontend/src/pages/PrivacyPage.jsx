@@ -82,7 +82,10 @@ Used to send push notifications to your device. FCM requires a device registrati
 Firebase Analytics (if applicable)
 Collects anonymised usage data to help us understand how the app is used.
 
-Google's data practices are governed by the Google Privacy Policy available at https://policies.google.com/privacy.`,
+Google's data practices are governed by the Google Privacy Policy available at https://policies.google.com/privacy.
+
+Kabutar Assistant (AI)
+When you ask the in-app assistant a question, your question, the recent messages in that assistant conversation, and the trip, parcel and account details needed to answer it are sent to Anthropic, which provides the AI model, to generate a reply. Questions are also kept by Kabutar for up to 90 days so we can improve answers. Do not share OTPs, handover codes or bank details with the assistant.`,
   },
   {
     title: '6. Information Sharing',

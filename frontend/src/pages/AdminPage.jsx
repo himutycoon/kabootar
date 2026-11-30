@@ -3,6 +3,7 @@ import { useNavigate, Navigate } from 'react-router-dom';
 import AdminInsights from '../components/admin/AdminInsights';
 import AdminSystem from '../components/admin/AdminSystem';
 import AdminReferrals from '../components/admin/AdminReferrals';
+import AdminAssistant from '../components/admin/AdminAssistant';
 import { Sheet } from '../components/mobile/ui';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
@@ -117,6 +118,7 @@ const NAV = [
   { k: 'listings',      label: 'Trips and parcels', short: 'Listings', icon: Package },
   { k: 'referrals',     label: 'Referrals and points', short: 'Referrals', icon: Gift },
   { k: 'reports',       label: 'User reports',      short: 'Reports', icon: Flag, badge: 'reports' },
+  { k: 'assistant',     label: 'Assistant questions', short: 'Assistant', icon: Sparkles },
   { k: 'announcements', label: 'Announcements',     short: 'Alerts', icon: Megaphone },
   { k: 'posts',         label: 'Posts',             short: 'Posts', icon: BookOpen },
   { k: 'cities',        label: 'Service cities',    short: 'Cities', icon: MapPin },
@@ -179,6 +181,7 @@ function AdminDashboard() {
           {tab === 'listings'      && <ListingsManager />}
           {tab === 'referrals'     && <AdminReferrals />}
           {tab === 'reports'       && <ReportsQueue />}
+          {tab === 'assistant'     && <AdminAssistant />}
           {tab === 'announcements' && <AnnouncementsManager />}
           {tab === 'posts'         && <PostsManager />}
           {tab === 'cities'        && <CitiesManager />}
