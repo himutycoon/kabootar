@@ -13,7 +13,6 @@ import { getTripDates, formatTripDatesShort } from '../../lib/tripDates';
 const PostTripModal = lazy(() => import('../../components/PostTripModal'));
 const PostParcelModal = lazy(() => import('../../components/PostParcelModal'));
 import MobileRouteSearch from '../../components/mobile/MobileRouteSearch';
-import AssistantLauncher from '../../components/assistant/AssistantLauncher';
 import { SectionTitle, Sheet, ErrorState } from '../../components/mobile/ui';
 import { m } from '../../components/mobile/styles';
 import { Avatar, RouteText } from '../../components/desktop/ui';
@@ -111,8 +110,6 @@ export default function MobileHome() {
       </section>
 
       <MobileRouteSearch />
-
-      <AssistantLauncher context="home" />
 
       {/* Quick actions */}
       <section className="grid grid-cols-2 gap-3">

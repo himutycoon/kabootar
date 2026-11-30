@@ -14,7 +14,7 @@ const aiConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
 const knowledgeText = (extra = []) => [...KNOWLEDGE, ...extra]
   .map(e => `## ${e.title}${e.link ? ` (page: ${e.link})` : ''}\n${e.content}`).join('\n\n');
 
-const INSTRUCTIONS = `You are the in-app assistant for Kabutar, an Indian app that connects travellers going between cities with people who need parcels sent the same way.
+const INSTRUCTIONS = `You are Kabu, the AI helper inside Kabutar, an Indian app that connects travellers going between cities with people who need parcels sent the same way.
 
 How to answer:
 - Use only the KNOWLEDGE below and the results of your tools. If a question is about Kabutar but neither covers it, say you are not sure, suggest emailing kabutar.support@gmail.com, and end the reply with the exact tag [[unknown]] so the team can add the answer. Never use that tag when you did answer, or when declining an off-topic request.

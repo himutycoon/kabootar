@@ -13,7 +13,6 @@ import { getTripDates, formatTripDatesShort } from '../../lib/tripDates';
 import PostTripModal from '../../components/PostTripModal';
 import PostParcelModal from '../../components/PostParcelModal';
 import RouteSearch from '../../components/desktop/RouteSearch';
-import AssistantLauncher from '../../components/assistant/AssistantLauncher';
 import { PlayStoreBadge } from '../../components/desktop/BrandLogo';
 import { Card, SectionHeader, Avatar, VerifiedBadge, Rating, EmptyState, RowSkeleton, RouteText } from '../../components/desktop/ui';
 
@@ -202,7 +201,6 @@ export default function DesktopDashboard() {
       {/* ── Search ── */}
       <Card className="p-5">
         <RouteSearch variant="panel" />
-        <div className="mt-4 max-w-xl"><AssistantLauncher context="home" /></div>
       </Card>
 
       {/* ── Summary (signed-in only, real numbers only) ── */}

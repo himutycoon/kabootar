@@ -11,6 +11,9 @@ import { getSocket } from '../lib/socket';
 const PostTripModal = lazy(() => import('./PostTripModal'));
 const PostParcelModal = lazy(() => import('./PostParcelModal'));
 const DesktopHeader = lazy(() => import('./desktop/DesktopHeader'));
+const AssistantBubble = lazy(() => import('./assistant/AssistantBubble'));
+// Screens that show the floating Kabu AI bubble
+const KABU_SCREENS = { '/app': 'home', '/explore': 'home', '/messages': 'chat' };
 import { useDesktopWeb } from '../hooks/useDesktopWeb';
 import { Sheet, ListRow } from './mobile/ui';
 
@@ -118,6 +121,7 @@ export default function Layout() {
         <main className="max-w-[1280px] mx-auto px-8 py-8">
           <Suspense fallback={<KabutarLoader fullPage text={null} />}><Outlet /></Suspense>
         </main>
+        {KABU_SCREENS[location.pathname] && <Suspense fallback={null}><AssistantBubble desktop context={KABU_SCREENS[location.pathname]} /></Suspense>}
         {postModals}
       </div>
     );
@@ -170,6 +174,8 @@ export default function Layout() {
           <Suspense fallback={<KabutarLoader fullPage text={null} />}><Outlet /></Suspense>
         </div>
       </main>
+
+      {KABU_SCREENS[path] && !typing && <Suspense fallback={null}><AssistantBubble context={KABU_SCREENS[path]} /></Suspense>}
 
       {/* Bottom navigation */}
       <nav className={`fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 ${typing ? 'hidden' : ''}`}

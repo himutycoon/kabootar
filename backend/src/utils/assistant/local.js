@@ -79,7 +79,7 @@ const THANKS = /^(thanks?|thank you|thx|ok(ay)?|great|cool|dhanyavad|shukriya)\b
 function answerLocally(question, extraEntries = []) {
   const q = normalize(question);
   if (GREETING.test(q) && q.split(' ').length <= 4) {
-    return { reply: 'Hi! I can help with sending a parcel, posting a trip, pickup and delivery codes, ID verification, or finding travellers on a route. What would you like to know?', unsure: false, source: 'greeting' };
+    return { reply: "Hi, I'm Kabu! I can help with sending a parcel, posting a trip, pickup and delivery codes, ID verification, or finding travellers on a route. What would you like to know?", unsure: false, source: 'greeting' };
   }
   if (THANKS.test(q) && q.split(' ').length <= 4) return { reply: 'Happy to help. Anything else?', unsure: false, source: 'thanks' };
 

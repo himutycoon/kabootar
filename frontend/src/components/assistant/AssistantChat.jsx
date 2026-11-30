@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, Fragment } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, Send, ThumbsUp, ThumbsDown, Train, Plane, Bus, Car, Package, BadgeCheck, RotateCcw } from 'lucide-react';
+import { Send, ThumbsUp, ThumbsDown, Train, Plane, Bus, Car, Package, BadgeCheck, RotateCcw } from 'lucide-react';
 import api from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { Sheet } from '../mobile/ui';
+import { KabuMark } from './AssistantBubble';
 
 const MODE_ICON = { train: Train, flight: Plane, bus: Bus, car: Car };
 const SUGGESTIONS = {
@@ -111,8 +112,8 @@ export default function AssistantChat({ onClose, context = 'home' }) {
   const reset = () => { setMessages([]); setFailed(null); inputRef.current?.focus(); };
 
   return (
-    <Sheet full title="Kabutar Assistant" onClose={onClose}
-      headerLeft={<span className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-amber-500 text-white flex items-center justify-center shrink-0"><Sparkles size={16} /></span>}
+    <Sheet full title="Kabu AI" onClose={onClose}
+      headerLeft={<KabuMark size={34} ring={2} badge={false} />}
       footer={
         <form onSubmit={e => { e.preventDefault(); ask(input); }} className="flex items-center gap-2">
           {messages.length > 0 && (
@@ -129,7 +130,10 @@ export default function AssistantChat({ onClose, context = 'home' }) {
         {messages.length === 0 && (
           <div className="pt-2">
             <div className="rounded-2xl bg-gradient-to-br from-orange-50 to-amber-50 border border-orange-100 px-4 py-4">
-              <p className="text-[15px] font-semibold text-slate-900">Hi{user?.name ? ` ${user.name.split(' ')[0]}` : ''}, how can I help?</p>
+              <div className="flex items-center gap-3">
+                <KabuMark size={44} />
+                <p className="text-[15px] font-semibold text-slate-900">Hi{user?.name ? ` ${user.name.split(' ')[0]}` : ''}, I'm Kabu.<span className="block text-[13px] font-normal text-slate-600">Kabutar's AI helper</span></p>
+              </div>
               <p className="mt-1 text-[13px] text-slate-600 leading-relaxed">Ask me how Kabutar works, find travellers or parcel requests on a route{user ? ', or check on your own parcels and trips' : ''}.</p>
             </div>
             <p className="mt-4 mb-2 text-[12px] font-semibold uppercase tracking-wider text-slate-500">Try asking</p>
@@ -147,7 +151,7 @@ export default function AssistantChat({ onClose, context = 'home' }) {
           </div>
         ) : (
           <div key={i} className="flex gap-2 items-start">
-            <span className="w-7 h-7 mt-0.5 rounded-lg bg-gradient-to-br from-orange-500 to-amber-500 text-white flex items-center justify-center shrink-0"><Sparkles size={13} /></span>
+            <span className="mt-0.5"><KabuMark size={28} ring={2} spin={false} badge={false} /></span>
             <div className="max-w-[86%] min-w-0 space-y-2">
               <div className="px-3.5 py-2.5 rounded-2xl rounded-tl-md bg-slate-100 text-slate-800 text-[14.5px] leading-relaxed break-words">
                 <RichText text={msg.content} onLink={open} />
@@ -169,7 +173,7 @@ export default function AssistantChat({ onClose, context = 'home' }) {
 
         {busy && (
           <div className="flex gap-2 items-center">
-            <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-500 to-amber-500 text-white flex items-center justify-center shrink-0"><Sparkles size={13} /></span>
+            <KabuMark size={28} ring={2} badge={false} />
             <span className="px-4 py-3 rounded-2xl rounded-tl-md bg-slate-100 inline-flex gap-1" aria-label="Thinking">
               {[0, 150, 300].map(d => <span key={d} className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style={{ animationDelay: `${d}ms` }} />)}
             </span>

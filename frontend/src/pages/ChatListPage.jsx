@@ -9,7 +9,6 @@ import { useDesktopWeb } from "../hooks/useDesktopWeb";
 import MessagesLayout from "../components/desktop/MessagesLayout";
 import { Avatar, EmptyState } from "../components/desktop/ui";
 import { ScreenHeader, ErrorState } from "../components/mobile/ui";
-import AssistantLauncher from "../components/assistant/AssistantLauncher";
 import { m } from "../components/mobile/styles";
 
 const preview = (msg) => {
@@ -46,7 +45,6 @@ export default function ChatListPage() {
   return (
     <div className="px-4 pt-1 pb-4">
       <ScreenHeader title="Messages" />
-      <div className={`${m.card} overflow-hidden mb-3`}><AssistantLauncher variant="row" context="chat" /></div>
       {state === "loading" ? (
         <div className={`${m.card} divide-y divide-slate-100`}>
           {[0, 1, 2, 3].map(i => (

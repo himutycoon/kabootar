@@ -1,4 +1,3 @@
-import AssistantLauncher from '../assistant/AssistantLauncher';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatDistanceToNowStrict } from 'date-fns';
@@ -37,7 +36,6 @@ export default function MessagesLayout({ activeId, children }) {
         <div className="px-5 py-4 border-b border-slate-200">
           <h1 className="text-lg font-semibold text-slate-900">Messages</h1>
         </div>
-        <div className="border-b border-slate-200"><AssistantLauncher variant="row" context="chat" /></div>
         <div className="flex-1 overflow-y-auto">
           {state === 'loading' ? (
             <div className="p-3 space-y-1">{[0, 1, 2, 3].map(i => <div key={i} className="h-16 rounded-xl bg-slate-100 animate-pulse" />)}</div>
