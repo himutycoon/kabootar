@@ -53,6 +53,15 @@ const userSchema = new mongoose.Schema(
       announcements: { type: Boolean, default: true },
       rewards:       { type: Boolean, default: true },
     },
+    // Optional workplace / college badge: only org and kind are ever shown to other users
+    work: {
+      email:      { type: String, select: false },
+      domain:     { type: String },
+      org:        { type: String },
+      kind:       { type: String, enum: ['work', 'education'] },
+      verifiedAt: { type: Date },
+    },
+    workPending: { type: mongoose.Schema.Types.Mixed, select: false },
     // Referral programme
     referralCode: { type: String, unique: true, sparse: true },
     referredBy:   { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },

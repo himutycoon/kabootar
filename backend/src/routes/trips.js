@@ -80,7 +80,7 @@ router.get('/', optionalAuth, async (req, res) => {
       ]);
       const hasMore = rows.length > size;
       const docs = await Trip.populate(rows.slice(0, size).map(r => Trip.hydrate(r)), {
-        path: 'userId', select: 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted city createdAt',
+        path: 'userId', select: 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted city createdAt work.org work.kind',
       });
       return { trips: docs, hasMore };
     };
@@ -175,7 +175,7 @@ router.post('/', protect, async (req, res) => {
       trainNumber:  (trainNumber  || '').replace(/\s/g, '').toUpperCase(),
     });
 
-    await trip.populate('userId', 'name profileImage maskedPhone rating kycStatus tripsCompleted city');
+    await trip.populate('userId', 'name profileImage maskedPhone rating kycStatus tripsCompleted city work.org work.kind');
 
     // Notify senders in fromCity that a new traveler is available (topic broadcast)
     const transportLabel = { train: '🚂 Train', flight: '✈️ Flight', bus: '🚌 Bus', car: '🚗 Car' };

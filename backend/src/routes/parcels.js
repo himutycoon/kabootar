@@ -54,7 +54,7 @@ router.get('/', optionalAuth, async (req, res) => {
 
     const { size, skip, page } = pageParams(req.query);
     const rows = await Parcel.find(filter)
-      .populate('userId', 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted')
+      .populate('userId', 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted work.org work.kind')
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(size + 1);
@@ -82,8 +82,8 @@ router.get('/my', protect, async (req, res) => {
     const parcels = await Parcel.find({
       $or: [{ userId: req.user._id }, { travelerId: req.user._id }],
     })
-      .populate('userId', 'name maskedPhone rating kycStatus profileImage totalRatings tripsCompleted')
-      .populate('travelerId', 'name maskedPhone rating kycStatus profileImage totalRatings tripsCompleted')
+      .populate('userId', 'name maskedPhone rating kycStatus profileImage totalRatings tripsCompleted work.org work.kind')
+      .populate('travelerId', 'name maskedPhone rating kycStatus profileImage totalRatings tripsCompleted work.org work.kind')
       .sort({ createdAt: -1 });
     res.json({ parcels });
   } catch (err) {
@@ -99,8 +99,8 @@ router.get('/active', protect, async (req, res) => {
       status: { $in: ACTIVE_STATUSES },
       $or: [{ userId: req.user._id }, { travelerId: req.user._id }],
     })
-      .populate('userId', 'name maskedPhone rating kycStatus profileImage totalRatings tripsCompleted')
-      .populate('travelerId', 'name maskedPhone rating kycStatus profileImage totalRatings tripsCompleted')
+      .populate('userId', 'name maskedPhone rating kycStatus profileImage totalRatings tripsCompleted work.org work.kind')
+      .populate('travelerId', 'name maskedPhone rating kycStatus profileImage totalRatings tripsCompleted work.org work.kind')
       .populate('tripId', 'fromCity toCity dates availableWeight transportMode');
     res.json(buildActiveView(parcels, req.user._id));
   } catch (err) {
@@ -139,7 +139,7 @@ router.post('/', protect, async (req, res) => {
       neededBy: neededBy || null,
     });
 
-    await parcel.populate('userId', 'name profileImage maskedPhone rating kycStatus totalRatings tripsCompleted');
+    await parcel.populate('userId', 'name profileImage maskedPhone rating kycStatus totalRatings tripsCompleted work.org work.kind');
 
     // Notify travelers in fromCity that a new parcel needs carrying (topic broadcast)
     const { sendToTopic, cityTopic, routeTopic } = require('../utils/notifications');

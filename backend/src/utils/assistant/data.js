@@ -12,6 +12,7 @@ const { suggestPrice } = require('../smartMatch');
 const DAY = 86400000;
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 const firstName = (u) => (u?.name || 'Kabutar user').split(' ')[0];
+const badge = (u) => (u?.work?.org ? `${u.work.kind === 'education' ? 'Studies at' : 'Works at'} ${u.work.org}` : null);
 const ymd = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 
 async function searchTrips({ from, to, date } = {}, viewer) {
@@ -32,7 +33,7 @@ async function searchTrips({ from, to, date } = {}, viewer) {
   if (hidden.length) filter.userId = { $nin: hidden };
 
   const trips = await Trip.find(filter)
-    .populate('userId', 'name kycStatus rating totalRatings tripsCompleted')
+    .populate('userId', 'name kycStatus rating totalRatings tripsCompleted work.org work.kind')
     .sort({ createdAt: -1 }).limit(browse ? 40 : 12).lean();
   const committed = await getCommittedWeightMany(trips.map(t => t._id));
   return trips
@@ -43,7 +44,7 @@ async function searchTrips({ from, to, date } = {}, viewer) {
         kind: 'trip', id: String(t._id), from: t.fromCity, to: t.toCity, date: ymd(next), transport: t.transportMode,
         kgFree: Math.max(0, t.availableWeight - (committed.get(String(t._id)) || 0)), pricePerKg: t.pricePerKg,
         traveller: firstName(t.userId), verified: t.userId.kycStatus === 'verified',
-        rating: t.userId.totalRatings ? Number(t.userId.rating?.toFixed(1)) : null, reviews: t.userId.totalRatings || 0,
+        rating: t.userId.totalRatings ? Number(t.userId.rating?.toFixed(1)) : null, reviews: t.userId.totalRatings || 0, workplace: badge(t.userId),
       };
     })
     .filter(t => t.kgFree > 0)
@@ -60,10 +61,10 @@ async function searchParcels({ from, to } = {}, viewer) {
   filter.$or = [{ neededBy: null }, { neededBy: { $gte: startOfToday() } }];
   const hidden = await hiddenUserIds(viewer);
   if (hidden.length) filter.userId = { $nin: hidden };
-  const parcels = await Parcel.find(filter).populate('userId', 'name kycStatus').sort({ createdAt: -1 }).limit(6).lean();
+  const parcels = await Parcel.find(filter).populate('userId', 'name kycStatus work.org work.kind').sort({ createdAt: -1 }).limit(6).lean();
   return parcels.filter(p => p.userId).map(p => ({
     kind: 'parcel', id: String(p._id), from: p.fromCity, to: p.toCity, weightKg: p.weight, item: p.itemType,
-    offeredPrice: p.offeredPrice || null, neededBy: ymd(p.neededBy), sender: firstName(p.userId), verified: p.userId.kycStatus === 'verified',
+    offeredPrice: p.offeredPrice || null, neededBy: ymd(p.neededBy), sender: firstName(p.userId), verified: p.userId.kycStatus === 'verified', workplace: badge(p.userId),
   }));
 }
 

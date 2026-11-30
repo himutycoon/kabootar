@@ -25,7 +25,7 @@ export function KabuMark({ size = 56, ring = 3, spin = true, badge = true }) {
 
 // Floating Kabu AI bubble (like WhatsApp's Meta AI). Sits above the bottom navigation on mobile.
 // hideButton hides only the floating button (e.g. while the keyboard is open on another field); an open chat stays open
-export default function AssistantBubble({ context = 'home', desktop = false, hideButton = false }) {
+export default function AssistantBubble({ context = 'home', desktop = false, hideButton = false, lifted = false }) {
   const [open, setOpen] = useState(false);
   const [hint, setHint] = useState(false);
 
@@ -48,7 +48,7 @@ export default function AssistantBubble({ context = 'home', desktop = false, hid
     <>
       {!open && !hideButton && (
         <div className="fixed right-4 z-30 flex items-center gap-2"
-          style={{ bottom: desktop ? 28 : 'calc(env(safe-area-inset-bottom,0px) + 80px)' }}>
+          style={{ bottom: desktop ? 28 : lifted ? 'calc(env(safe-area-inset-bottom,0px) + 20px)' : 'calc(env(safe-area-inset-bottom,0px) + 80px)' }}>
           {hint && (
             <button type="button" onClick={launch}
               className="animate-fade-in px-3 py-2 rounded-2xl rounded-br-md bg-white shadow-lg border border-slate-100 text-left">

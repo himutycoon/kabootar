@@ -27,6 +27,7 @@ const DeleteAccountPage = lazy(() => import('./pages/DeleteAccountPage'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
+const AssistantBubble = lazy(() => import('./components/assistant/AssistantBubble'));
 import { handleBackOverlay } from './lib/backStack';
 import { setPushNavigator } from './lib/pushNotifications';
 import KabutarLoader from './components/KabutarLoader';
@@ -47,7 +48,13 @@ const PublicOnlyRoute = ({ children }) => {
 //   - Web browser: always show the landing page regardless of login state
 function LandingGate() {
   if (Capacitor.isNativePlatform()) return <Navigate to="/app" replace />;
-  return <LandingPage />;
+  // The bubble is a sibling of the page, outside the landing's animated sections
+  return (
+    <>
+      <LandingPage />
+      <Suspense fallback={null}><AssistantBubble context="landing" desktop={window.innerWidth >= 1024} /></Suspense>
+    </>
+  );
 }
 
 // Handles Android hardware back button via React Router
@@ -103,7 +110,7 @@ function AppRoutes() {
       <Routes>
         {/* Landing page at root — smart gate: guests see landing, users go to /app */}
         <Route path="/" element={<LandingGate />} />
-        <Route path="/login" element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
+        <Route path="/login" element={<PublicOnlyRoute><LoginPage /><Suspense fallback={null}><AssistantBubble context="login" lifted /></Suspense></PublicOnlyRoute>} />
         <Route element={<Layout />}>
           <Route path="/app" element={<Dashboard />} />
           <Route path="/explore" element={<ExplorePage />} />

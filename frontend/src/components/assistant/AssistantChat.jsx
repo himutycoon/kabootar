@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, Fragment } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Send, ThumbsUp, ThumbsDown, Train, Plane, Bus, Car, Package, BadgeCheck, RotateCcw } from 'lucide-react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { Send, ThumbsUp, ThumbsDown, Train, Plane, Bus, Car, Package, BadgeCheck, RotateCcw, LogIn } from 'lucide-react';
 import api from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { Sheet } from '../mobile/ui';
@@ -10,7 +10,10 @@ const MODE_ICON = { train: Train, flight: Plane, bus: Bus, car: Car };
 const SUGGESTIONS = {
   home: ['Travellers from Delhi to Patna', 'How do pickup codes work?', 'What can I not send?', 'Where is my parcel?'],
   chat: ['How do I make an offer?', 'Should I pay in advance?', 'How do I cancel a deal?', 'How is the parcel handed over?'],
+  landing: ['How does Kabutar work?', 'Is it safe?', 'Does Kabutar charge a fee?', 'Show latest trips'],
+  login: ['OTP not received', 'How do I sign up?', 'Is it free?', 'Is it safe?'],
 };
+const GUEST_QUESTIONS = 3;
 const storeKey = (uid) => `kabutar_assistant_${uid || 'guest'}`;
 const readStore = (uid) => { try { return JSON.parse(sessionStorage.getItem(storeKey(uid)) || '[]'); } catch { return []; } };
 const writeStore = (uid, msgs) => { try { sessionStorage.setItem(storeKey(uid), JSON.stringify(msgs.slice(-30))); } catch { /* storage unavailable */ } };
@@ -69,6 +72,7 @@ function ResultCard({ card, onOpen }) {
 export default function AssistantChat({ onClose, context = 'home' }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [messages, setMessages] = useState(() => readStore(user?._id));
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -80,6 +84,10 @@ export default function AssistantChat({ onClose, context = 'home' }) {
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages, busy]);
 
   const open = (path) => { onClose(); navigate(path); };
+  const goLogin = () => { onClose(); navigate('/login', { state: { from: location.pathname } }); };
+  // Guests can ask a few questions, then Kabu asks them to log in
+  const guestAsked = user ? 0 : messages.filter(m => m.role === 'user').length;
+  const showLoginNudge = !user && (guestAsked >= GUEST_QUESTIONS || messages.some(m => m.loginNudge));
 
   const ask = async (text, base = messages) => {
     const q = text.trim();
@@ -94,7 +102,7 @@ export default function AssistantChat({ onClose, context = 'home' }) {
         messages: next.map(m => ({ role: m.role, content: m.content })),
         page: context,
       }, { timeout: 60000 });
-      setMessages(prev => [...prev, { role: 'assistant', content: data.reply, cards: data.cards || [], id: data.id, unsure: data.unsure }]);
+      setMessages(prev => [...prev, { role: 'assistant', content: data.reply, cards: data.cards || [], id: data.id, unsure: data.unsure, loginNudge: data.loginNudge }]);
     } catch (err) {
       setFailed({ text: q, base, message: err.response?.data?.message || "Couldn't reach the assistant. Check your connection." });
       setMessages(base);
@@ -177,6 +185,16 @@ export default function AssistantChat({ onClose, context = 'home' }) {
             <span className="px-4 py-3 rounded-2xl rounded-tl-md bg-slate-100 inline-flex gap-1" aria-label="Thinking">
               {[0, 150, 300].map(d => <span key={d} className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style={{ animationDelay: `${d}ms` }} />)}
             </span>
+          </div>
+        )}
+
+        {showLoginNudge && !busy && (
+          <div className="rounded-2xl border border-orange-200 bg-gradient-to-br from-orange-50 to-amber-50 px-4 py-3.5">
+            <p className="text-[14.5px] font-semibold text-slate-900">Log in for better answers</p>
+            <p className="mt-0.5 text-[13px] text-slate-600 leading-relaxed">Kabu can then check your parcels and trips, follow up on your deals, and answer in more detail.</p>
+            <button type="button" onClick={goLogin} className="mt-3 h-10 px-4 rounded-xl bg-orange-500 active:bg-orange-600 text-white text-[14px] font-semibold inline-flex items-center gap-2">
+              <LogIn size={16} /> Log in or sign up
+            </button>
           </div>
         )}
 

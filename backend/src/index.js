@@ -221,6 +221,7 @@ app.use('/api/cities',        cityRoutes);
 app.use('/api/route-alerts',  routeAlertRoutes);
 app.use('/api/referrals',     require('./routes/referrals'));
 app.use('/api/assistant',     require('./routes/assistant'));
+app.use('/api/work-badge',    require('./routes/workBadge'));
 
 // Health check — also used as a keep-alive ping endpoint
 app.get('/health', (_req, res) => {

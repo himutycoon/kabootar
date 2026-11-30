@@ -78,6 +78,19 @@ test('chat route: answers, searches, logs, falls back honestly and takes feedbac
   assert.equal(logged.find(q => q._id === route.body.id).helpful, false);
 });
 
+test('guests: after 3 questions Kabu asks them to log in', async (t) => {
+  const srv = await serve(app);
+  t.after(srv.close);
+  const turns = (n) => Array.from({ length: n * 2 - 1 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: i % 2 ? 'ok' : 'how do pickup codes work' }));
+  const ask = async (messages, user) => (await (await fetch(srv.url + '/a/chat', { method: 'POST', headers: { 'content-type': 'application/json', ...(user ? { 'x-user': user } : {}) }, body: JSON.stringify({ messages }) })).json());
+  assert.equal((await ask(turns(2))).loginNudge, false);
+  assert.equal((await ask(turns(3))).loginNudge, true, 'third question shows the login card');
+  const fourth = await ask(turns(4));
+  assert.equal(fourth.loginNudge, true);
+  assert.match(fourth.reply, /pickup code/i, 'guests still get the free answer');
+  assert.equal((await ask(turns(5), 'u9')).loginNudge, false, 'signed-in people are never nudged');
+});
+
 test('AI reply clean-up: unknown tag flags the question and cards are de-duplicated', () => {
   const { finish } = load('src/utils/assistant/ai.js');
   const out = finish('Not sure about that. [[unknown]]', [{ id: 'a' }, { id: 'a' }, { id: 'b' }]);

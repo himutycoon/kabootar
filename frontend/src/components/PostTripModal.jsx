@@ -1,7 +1,7 @@
-import { createElement, useState } from 'react';
+import { createElement, useState , lazy, Suspense } from 'react';
 import api from '../lib/api';
 import toast from 'react-hot-toast';
-import { X, Plus, ArrowLeft, TrainFront, Plane, Bus, Car, CheckCircle2, Clock } from 'lucide-react';
+import { X, Plus, ArrowLeft, TrainFront, Plane, Bus, Car, CheckCircle2, Clock , Share2 } from 'lucide-react';
 import CityInput from './CityInput';
 import StationSelect from './StationSelect';
 import { getTripDates } from '../lib/tripDates';
@@ -9,6 +9,7 @@ import { useServiceArea } from '../context/ServiceAreaContext';
 import { Sheet, StepProgress, Field, Segmented, PickerInput } from './mobile/ui';
 import { m } from './mobile/styles';
 
+const ShareCardSheet = lazy(() => import('./ShareCardSheet'));
 const STEPS = ['Route', 'Travel details', 'Capacity & price', 'Review'];
 const TRANSPORT_MODES = [
   ['train', 'Train', TrainFront], ['flight', 'Flight', Plane], ['bus', 'Bus', Bus], ['car', 'Car', Car],
@@ -84,6 +85,7 @@ export default function PostTripModal({ onClose, onSuccess, initialData = null, 
   const [errors, setErrors]   = useState({});
   const [loading, setLoading] = useState(false);
   const [step, setStep]       = useState(0);
+  const [showShare, setShowShare] = useState(false);
   const [posted, setPosted]   = useState(null); // trip returned by the API after a new post
 
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setErrors(e => ({ ...e, [k]: undefined })); };
@@ -186,7 +188,10 @@ export default function PostTripModal({ onClose, onSuccess, initialData = null, 
   if (posted) {
     return (
       <Sheet title="Trip posted" onClose={close}
-        footer={<button type="button" onClick={close} className={`${m.btnPrimary} w-full`}>Done</button>}>
+        footer={<div className="flex gap-2">
+          <button type="button" onClick={close} className={`${m.btnSecondary} px-5`}>Done</button>
+          <button type="button" onClick={() => setShowShare(true)} className={`${m.btnPrimary} flex-1`}><Share2 size={16} /> Share your trip</button>
+        </div>}>
         <div className="text-center py-8">
           <span className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 inline-flex items-center justify-center"><CheckCircle2 size={32} /></span>
           <h3 className="mt-4 text-xl font-semibold text-slate-900">Your trip is live</h3>
@@ -195,6 +200,7 @@ export default function PostTripModal({ onClose, onSuccess, initialData = null, 
             Senders on this route can now find you and message you. You’ll get an alert when someone reaches out.
           </p>
         </div>
+        {showShare && <Suspense fallback={null}><ShareCardSheet trip={posted} onClose={() => setShowShare(false)} /></Suspense>}
       </Sheet>
     );
   }

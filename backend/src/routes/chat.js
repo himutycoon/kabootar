@@ -28,7 +28,7 @@ router.get('/conversations', protect, async (req, res) => {
     ]);
 
     const partners = await User.find({ _id: { $in: rows.map(r => r._id) } })
-      .select('name maskedPhone rating totalRatings profileImage kycStatus tripsCompleted');
+      .select('name maskedPhone rating totalRatings profileImage kycStatus tripsCompleted work.org work.kind');
     const byId = new Map(partners.map(p => [String(p._id), p]));
     const conversations = rows.map(r => ({
       partner: byId.get(String(r._id)) || null,
@@ -60,7 +60,7 @@ router.get('/:userId', protect, async (req, res) => {
       .skip((page - 1) * limit)
       .limit(limit);
 
-    const partner = await User.findById(otherId).select('name maskedPhone rating totalRatings profileImage kycStatus tripsCompleted');
+    const partner = await User.findById(otherId).select('name maskedPhone rating totalRatings profileImage kycStatus tripsCompleted work.org work.kind');
 
     res.json({ messages: messages.reverse(), partner });
 

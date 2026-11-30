@@ -8,7 +8,7 @@ const { cityKey } = require('../utils/cityKey');
 const { matchScore } = require('../utils/search');
 const { getCommittedWeight, getCommittedWeightMany } = require('../utils/tripCapacity');
 
-const TRIP_USER = 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted createdAt';
+const TRIP_USER = 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted createdAt work.org work.kind';
 const isOwner = (doc, user) => String(doc.userId) === String(user._id);
 
 // GET /api/match/parcel/:parcelId - trips that could carry this parcel (sender only)
@@ -92,7 +92,7 @@ router.get('/trip/:tripId', protect, async (req, res) => {
       $or: [{ neededBy: null }, { neededBy: { $exists: false } }, { neededBy: { $gte: firstDate } }],
       createdAt: { $gte: new Date(Date.now() - 30 * 86400000) },
     })
-      .populate('userId', 'name maskedPhone rating totalRatings kycStatus tripsCompleted createdAt')
+      .populate('userId', 'name maskedPhone rating totalRatings kycStatus tripsCompleted createdAt work.org work.kind')
       .sort({ createdAt: -1 })
       .limit(20);
 

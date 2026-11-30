@@ -52,7 +52,7 @@ router.get('/me/badges', protect, async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const user = await User.findById(req.params.id)
-      .select('name profileImage rating totalRatings kycStatus isPhoneVerified tripsCompleted createdAt reviews')
+      .select('name profileImage rating totalRatings kycStatus isPhoneVerified tripsCompleted createdAt reviews work.org work.kind')
       .populate('reviews.from', 'name profileImage')
       .lean({ virtuals: true });
     if (!user) return res.status(404).json({ message: 'User not found' });

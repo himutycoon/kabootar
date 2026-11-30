@@ -1,12 +1,14 @@
+import WorkBadge from './WorkBadge';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAuthGate } from '../hooks/useAuthGate';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import { pushBackHandler } from '../lib/backStack';
 import { VerifiedOrBadges } from './Badges';
 import { formatDistanceToNow, format } from 'date-fns';
-import { MapPin, Trash2, MessageCircle, Star, Zap, CheckCircle, IndianRupee, Edit2, FileText, Smartphone, Shirt, Package, CalendarDays, Image as ImageIcon, X } from 'lucide-react';
+import { MapPin, Trash2, MessageCircle, Star, Zap, CheckCircle, IndianRupee, Edit2, FileText, Smartphone, Shirt, Package, CalendarDays, Image as ImageIcon, X, Share2 } from 'lucide-react';
 
+const ShareCardSheet = lazy(() => import('./ShareCardSheet'));
 const ITEM_EMOJI = { documents: '📄', electronics: '📱', clothes: '👕', others: '📦' };
 const ITEM_LABEL = { documents: 'Documents', electronics: 'Electronics', clothes: 'Clothes', others: 'Other item' };
 
@@ -32,18 +34,7 @@ const STATUS_COLOR = {
   cancelled:  'bg-stone-100 text-stone-500',
 };
 
-function WAIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
-      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zm-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884zm8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-    </svg>
-  );
-}
 
-function shareToWA(text) {
-  if (navigator.share) navigator.share({ title: 'Kabutar', text }).catch(() => {});
-  else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-}
 
 function SenderAvatar({ user }) {
   return (
@@ -77,20 +68,8 @@ export default function ParcelCard({ parcel, showDelete, onDelete, onFindMatch, 
   const sender     = parcel.userId;
   const isOwn      = sender?._id === user?._id || parcel.userId === user?._id;
 
-  const handleShare = () => {
-    shareToWA(
-`🕊️ *Kabutar* — Parcel needs a carrier!
-
-${ITEM_EMOJI[parcel.itemType] || '📦'} ${ITEM_LABEL[parcel.itemType] || 'Item'}
-${parcel.fromCity} → ${parcel.toCity}
-${parcel.pickupStation ? `📍 ${parcel.pickupStation}\n` : ''}Approx ${parcel.weight} kg${parcel.offeredPrice ? ` · Offering ₹${parcel.offeredPrice}` : ''}
-
-${parcel.description}
-
-Can you carry this? Chat & earn 💸
-https://app.kabutar.in`
-    );
-  };
+  const [showShare, setShowShare] = useState(false);
+  const handleShare = (e) => { e?.stopPropagation?.(); setShowShare(true); };
 
   const timeAgo     = formatDistanceToNow(new Date(parcel.createdAt), { addSuffix: true });
 
@@ -100,6 +79,7 @@ https://app.kabutar.in`
     const hasSender = sender && typeof sender === 'object';
     const actBtn = 'h-9 px-3 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors';
     return (
+      <>
       <div className="grid grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-5 px-5 py-4">
         <span className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center"><ItemIcon size={18} /></span>
 
@@ -127,6 +107,7 @@ https://app.kabutar.in`
                 <span className="flex items-center gap-1.5 min-w-0">
                   <span className="text-[13px] font-semibold text-slate-800 truncate">{sender.name}</span>
                   <VerifiedOrBadges user={sender} size={18} />
+                  <WorkBadge work={sender.work} />
                 </span>
                 <span className="block text-xs text-slate-400 truncate">
                   {sender.totalRatings > 0 ? `★ ${sender.rating?.toFixed(1)} (${sender.totalRatings})` : 'No reviews yet'}{sender.city ? ` · ${sender.city}` : ''}
@@ -144,9 +125,9 @@ https://app.kabutar.in`
             <div className="text-xs text-slate-400 mt-0.5 whitespace-nowrap">{timeAgo}</div>
           </div>
           <div className="flex items-center gap-1.5">
-            <button type="button" onClick={handleShare} title="Share on WhatsApp" aria-label="Share on WhatsApp"
+            <button type="button" onClick={handleShare} title="Share" aria-label="Share"
               className="w-9 h-9 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 flex items-center justify-center transition-colors">
-              <WAIcon />
+              <Share2 size={16} />
             </button>
             {onEdit && isOwn && parcel.status === 'open' && (
               <button type="button" onClick={onEdit} className={`${actBtn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>
@@ -172,6 +153,8 @@ https://app.kabutar.in`
           </div>
         </div>
       </div>
+      {showShare && <Suspense fallback={null}><ShareCardSheet parcel={parcel} onClose={() => setShowShare(false)} /></Suspense>}
+      </>
     );
   }
 
@@ -181,6 +164,7 @@ https://app.kabutar.in`
     const hasSender = sender && typeof sender === 'object';
     const sBtn = 'h-9 px-3 rounded-lg text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors';
     return (
+      <>
       <div className="bg-white border border-slate-200 rounded-2xl px-3.5 py-3">
         <div className="flex items-start gap-3">
           <span className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5"><ItemIcon size={17} /></span>
@@ -216,11 +200,11 @@ https://app.kabutar.in`
                 <VerifiedOrBadges user={sender} size={16} />
               </span>
               <span className="block text-[11.5px] text-slate-500 truncate">
-                {sender.totalRatings > 0 ? `★ ${sender.rating?.toFixed(1)} (${sender.totalRatings})` : 'New sender'}{sender.city ? ` · ${sender.city}` : ''}
+                {sender.totalRatings > 0 ? `★ ${sender.rating?.toFixed(1)} (${sender.totalRatings})` : 'New sender'}{sender.work?.org ? '' : sender.city ? ` · ${sender.city}` : ''}{sender.work?.org && <WorkBadge work={sender.work} className="ml-1 align-middle" />}
               </span>
             </span>
-            <button type="button" onClick={handleShare} aria-label="Share on WhatsApp"
-              className="w-9 h-9 rounded-lg text-slate-400 active:bg-emerald-50 active:text-emerald-600 flex items-center justify-center shrink-0"><WAIcon /></button>
+            <button type="button" onClick={handleShare} aria-label="Share"
+              className="w-9 h-9 rounded-lg text-slate-400 active:bg-emerald-50 active:text-emerald-600 flex items-center justify-center shrink-0"><Share2 size={16} /></button>
             <button type="button" onClick={() => authGate(() => navigate(`/chat/${sender._id}`))}
               className={`${sBtn} bg-kb-500 active:bg-kb-600 text-white shrink-0`}><MessageCircle size={14} /> Chat</button>
           </div>
@@ -234,6 +218,9 @@ https://app.kabutar.in`
             {onEdit && parcel.status === 'open' && (
               <button type="button" onClick={onEdit} className={`${sBtn} flex-1 border border-slate-200 text-slate-800 active:bg-slate-50`}><Edit2 size={14} /> Edit</button>
             )}
+            {parcel.status === 'open' && (
+              <button type="button" onClick={handleShare} aria-label="Share" className="w-9 h-9 rounded-lg border border-slate-200 text-slate-600 active:bg-slate-50 flex items-center justify-center shrink-0"><Share2 size={15} /></button>
+            )}
             {showDelete && (
               <button type="button" onClick={onDelete} aria-label="Delete request"
                 className="w-9 h-9 rounded-lg border border-red-200 text-red-600 active:bg-red-50 flex items-center justify-center shrink-0"><Trash2 size={15} /></button>
@@ -241,6 +228,8 @@ https://app.kabutar.in`
           </div>
         )}
       </div>
+      {showShare && <Suspense fallback={null}><ShareCardSheet parcel={parcel} onClose={() => setShowShare(false)} /></Suspense>}
+      </>
     );
   }
 }

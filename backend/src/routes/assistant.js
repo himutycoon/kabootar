@@ -14,6 +14,7 @@ const data = require('../utils/assistant/data');
 const { cached, clearCache } = require('../utils/ttlCache');
 
 const AI_PER_USER_PER_DAY = 60;
+const GUEST_QUESTIONS = 3; // questions a guest can ask before Kabu asks them to log in
 
 const limiter = rateLimit({
   windowMs: 10 * 60 * 1000,
@@ -116,7 +117,11 @@ router.post('/chat', optionalAuth, limiter, async (req, res) => {
     const local = answerLocally(question, taught);
     const { aiConfigured, runAssistant } = require('../utils/assistant/ai');
 
-    let aiAllowed = aiConfigured();
+    // Guests get a taste: after GUEST_QUESTIONS questions Kabu asks them to log in, and only the
+    // free engine answers until they do
+    const guestTurns = user ? 0 : merged.filter(m => m.role === 'user').length;
+    const loginNudge = !user && guestTurns > GUEST_QUESTIONS;
+    let aiAllowed = aiConfigured() && !loginNudge;
     if (aiAllowed && user) {
       const used = await AssistantQuestion.countDocuments({ userId: user._id, source: 'ai', createdAt: { $gte: new Date(Date.now() - 86400000) } });
       aiAllowed = used < AI_PER_USER_PER_DAY;
@@ -151,7 +156,7 @@ router.post('/chat', optionalAuth, limiter, async (req, res) => {
       answered: !out.unsure, source: out.source, page,
     }).catch(() => null);
 
-    res.json({ reply: out.reply, cards: out.cards || [], unsure: out.unsure, id: log?._id || null });
+    res.json({ reply: out.reply, cards: out.cards || [], unsure: out.unsure, id: log?._id || null, loginNudge: !user && guestTurns >= GUEST_QUESTIONS });
   } catch (err) {
     console.error('[assistant] failed:', err.message);
     res.status(500).json({ message: 'The assistant could not answer right now. Please try again.' });

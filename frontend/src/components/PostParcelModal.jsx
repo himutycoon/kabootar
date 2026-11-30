@@ -1,8 +1,8 @@
-import { createElement, useEffect, useRef, useState } from 'react';
+import { createElement, useEffect, useRef, useState , lazy, Suspense } from 'react';
 import { format } from 'date-fns';
 import api from '../lib/api';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Scale, FileText, Smartphone, Shirt, Package, Ban, CheckCircle2, ImagePlus, X } from 'lucide-react';
+import { ArrowLeft, Scale, FileText, Smartphone, Shirt, Package, Ban, CheckCircle2, ImagePlus, X , Share2 } from 'lucide-react';
 import { shrinkImage } from '../lib/image';
 import CityInput from './CityInput';
 import StationSelect from './StationSelect';
@@ -13,6 +13,7 @@ import { m } from './mobile/styles';
 import PriceHint from './PriceHint';
 import usePriceSuggestion from '../hooks/usePriceSuggestion';
 
+const ShareCardSheet = lazy(() => import('./ShareCardSheet'));
 const STEPS = ['Route', 'Parcel', 'Weight & price', 'Review'];
 const ITEM_TYPES = [
   ['documents', 'Documents', FileText], ['electronics', 'Electronics', Smartphone],
@@ -57,6 +58,7 @@ export default function PostParcelModal({ onClose, onSuccess, initialData = null
   const [agreed,   setAgreed]   = useState(isEdit); // skip the checkbox when editing
   const [showCalc, setShowCalc] = useState(false);
   const [step,     setStep]     = useState(0);
+  const [showShare, setShowShare] = useState(false);
   const [posted,   setPosted]   = useState(null);
 
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setErrors(e => ({ ...e, [k]: undefined })); };
@@ -157,7 +159,10 @@ export default function PostParcelModal({ onClose, onSuccess, initialData = null
   if (posted) {
     return (
       <Sheet title="Request posted" onClose={close}
-        footer={<button type="button" onClick={close} className={`${m.btnPrimary} w-full`}>Done</button>}>
+        footer={<div className="flex gap-2">
+          <button type="button" onClick={close} className={`${m.btnSecondary} px-5`}>Done</button>
+          <button type="button" onClick={() => setShowShare(true)} className={`${m.btnPrimary} flex-1`}><Share2 size={16} /> Share your request</button>
+        </div>}>
         <div className="text-center py-8">
           <span className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 inline-flex items-center justify-center"><CheckCircle2 size={32} /></span>
           <h3 className="mt-4 text-xl font-semibold text-slate-900">Your request is live</h3>
@@ -166,6 +171,7 @@ export default function PostParcelModal({ onClose, onSuccess, initialData = null
             Travellers on this route can now see it and message you. Track it any time in My parcels.
           </p>
         </div>
+        {showShare && <Suspense fallback={null}><ShareCardSheet parcel={posted} onClose={() => setShowShare(false)} /></Suspense>}
       </Sheet>
     );
   }

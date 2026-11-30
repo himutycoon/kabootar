@@ -273,6 +273,19 @@ const KNOWLEDGE = [
 
   // ── Account and extras ──────────────────────────────────────────────────────
   {
+    id: 'work-badge',
+    title: 'Workplace or college badge',
+    keywords: ['workplace', 'office', 'work email', 'office email', 'company badge', 'college badge', 'college email', 'works at', 'studies at', 'employer'],
+    content: 'Optional: open Profile, then Workplace or college badge, enter your work or college email and type the 6-digit code we email you. Your profile then shows a badge like "Works at Infosys" or "Studies at IIT Delhi", which helps people trust you. Only the organisation name is shown, never your email. Personal addresses like Gmail do not count.',
+    link: '/profile',
+  },
+  {
+    id: 'share-card',
+    title: 'Sharing your trip or request',
+    keywords: ['share', 'whatsapp status', 'instagram', 'story', 'status', 'promote', 'more requests', 'get more'],
+    content: 'Tap the share button on your trip or parcel request (or Share your trip right after posting) to get a ready-made image for WhatsApp Status or Instagram Stories with a link back to Kabutar. Friends and contacts on the same route can then find you.',
+  },
+  {
     id: 'referral',
     title: 'Refer a friend and reward points',
     keywords: ['refer', 'referral', 'invite', 'points', 'reward', 'friend', 'referral code'],

@@ -87,6 +87,9 @@ const FAQ = [
   ['how to delete my account', 'account'],
   ['i deleted my account by mistake', 'account'],
   ['how to contact support', 'contact'],
+  ['how do i add my workplace badge', 'work-badge'],
+  ['verify my office email', 'work-badge'],
+  ['how to share my trip on whatsapp status', 'share-card'],
   ['customer care number', 'contact'],
 ];
 

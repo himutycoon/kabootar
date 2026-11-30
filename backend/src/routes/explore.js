@@ -29,11 +29,11 @@ async function buildFeed() {
     ]),
     // Fetch extra so there is still a full page after hiding a viewer's blocked users
     Trip.find({ status: 'active', dates: { $gte: startOfToday } })
-      .populate('userId', 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted city')
+      .populate('userId', 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted city work.org work.kind')
       .sort({ createdAt: -1 })
       .limit(TRIPS_SHOWN * 3),
     Parcel.find({ status: 'open', createdAt: { $gte: thirtyDaysAgo } })
-      .populate('userId', 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted')
+      .populate('userId', 'name profileImage maskedPhone rating totalRatings kycStatus tripsCompleted work.org work.kind')
       .sort({ createdAt: -1 })
       .limit(PARCELS_SHOWN * 3),
     User.find({ kycStatus: 'verified', tripsCompleted: { $gt: 0 } })

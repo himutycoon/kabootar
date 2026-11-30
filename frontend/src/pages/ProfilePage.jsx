@@ -33,6 +33,8 @@ import { BadgeRow, BadgesSheet } from '../components/Badges';
 import ActiveDeliveries from '../components/ActiveDeliveries';
 import { formatPhone, rupees } from '../lib/format';
 import { m } from '../components/mobile/styles';
+import WorkBadge from '../components/WorkBadge';
+import WorkBadgeSheet from '../components/WorkBadgeSheet';
 
 
 const calcCompletion = (user) => {
@@ -86,6 +88,7 @@ export default function ProfilePage() {
   const active = useActiveDeliveries(!!user);
   const myBadges = useMyBadges(!!user);
   const [showBadges, setShowBadges] = useState(false);
+  const [showWork, setShowWork] = useState(false);
   const earnedBadges = (myBadges.badges || []).filter(b => b.earned && b.compact !== false);
   const activeCount = active.data?.count || 0;
 
@@ -233,6 +236,7 @@ export default function ProfilePage() {
     <>
       {/* ── MODALS ── */}
       {showBadges && <BadgesSheet badges={myBadges.badges} onClose={() => setShowBadges(false)} />}
+      {showWork && <WorkBadgeSheet onClose={() => setShowWork(false)} />}
       {showPhoneVerify && (
         <PhoneVerifyModal
           onClose={() => setShowPhoneVerify(false)}
@@ -532,7 +536,10 @@ export default function ProfilePage() {
                 <span className="text-[18px] font-bold text-slate-900 truncate">{user?.name || 'Your profile'}</span>
                 {isVerified && <BadgeCheck size={20} className="text-orange-500 shrink-0" aria-label="ID verified" />}
               </span>
-              <span className="mt-0.5 inline-flex items-center h-5 px-2 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold">{role}</span>
+              <span className="mt-0.5 flex items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center h-5 px-2 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold shrink-0">{role}</span>
+                <WorkBadge work={user?.work} />
+              </span>
               <span className="mt-1 flex items-center gap-1 text-[12.5px] text-slate-600">
                 <Star size={14} className="text-amber-400 fill-amber-400" />
                 {user?.totalRatings
@@ -631,6 +638,7 @@ export default function ProfilePage() {
             sub={hasRealPhone ? `${formatPhone(user.phone)}${user?.isPhoneVerified ? ' · Verified' : ' · Not verified'}` : 'Not added'}
             onClick={() => setShowPhoneVerify(true)} />
           <Row icon={Shield} tone="emerald" title="Identity verification" sub={kycM[2]} onClick={() => navigate('/kyc')} />
+          <Row icon={Briefcase} tone="sky" title="Workplace or college badge" sub={user?.work?.org ? `${user.work.kind === 'education' ? 'Studies at' : 'Works at'} ${user.work.org}` : 'Optional: verify a work email to earn more trust'} onClick={() => setShowWork(true)} />
           <Row icon={Bell} tone="amber" title="Notifications" sub="Choose what you get notified about" onClick={() => setSheet('notifications')} />
           <Row icon={BellRing} tone="orange" title="Route alerts" sub="Routes you follow for new trips and parcels" onClick={() => setSheet('alerts')} />
           {user?.role === 'admin' && <Row icon={Settings} tone="slate" title="Admin panel" sub="Monitor and manage Kabutar" onClick={() => navigate('/admin')} />}
