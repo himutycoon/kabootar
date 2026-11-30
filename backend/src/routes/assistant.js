@@ -40,17 +40,55 @@ function cleanLinks(text) {
 
 const fmtDate = (s) => (s ? new Date(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '');
 
-async function answerSearch({ kind, from, to }, user) {
+const title = (s) => String(s || '').replace(/\b[a-z]/g, c => c.toUpperCase());
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+// "from Delhi to Patna" / "to Pune" / "from Jaipur" / "" (anywhere)
+const routeWords = (from, to) => [from && `from ${title(from)}`, to && `to ${title(to)}`].filter(Boolean).join(' ');
+
+async function answerSearch({ kind, from, to, date }, user) {
+  const where = routeWords(from, to);
   if (kind === 'parcels') {
     const cards = await data.searchParcels({ from, to }, user);
-    if (!cards.length) return { reply: `No open parcel requests from ${from} to ${to} right now. You can follow this route in Profile > Route alerts to hear about new ones.`, cards };
-    return { reply: `Found ${cards.length} open parcel request${cards.length === 1 ? '' : 's'} from ${cards[0].from} to ${cards[0].to}.`, cards };
+    if (!cards.length) {
+      return { reply: where
+        ? `No open parcel requests ${where} right now. Follow the route in Profile > Route alerts to hear about new ones.`
+        : 'There are no open parcel requests right now. Check back soon, or follow a route in Profile > Route alerts.', cards };
+    }
+    return { reply: `${where ? `Open parcel requests ${where}` : 'The newest open parcel requests on Kabutar'}: ${plural(cards.length, 'request')}. Tap one to see it and chat with the sender.`, cards };
   }
-  const cards = await data.searchTrips({ from, to }, user);
-  if (!cards.length) return { reply: `No upcoming trips from ${from} to ${to} yet. Post a parcel request and travellers on that route will be alerted. [Send a parcel](/parcels)`, cards };
+  const cards = await data.searchTrips({ from, to, date }, user);
+  const day = date ? ` on ${fmtDate(date)}` : '';
+  if (!cards.length) {
+    return { reply: where
+      ? `No upcoming trips ${where}${day} yet. Post a parcel request and travellers on that route will be alerted. [Send a parcel](/parcels)`
+      : `No upcoming trips${day} right now. Post a parcel request and travellers will be alerted when they post. [Send a parcel](/parcels)`, cards };
+  }
   const prices = cards.map(c => c.pricePerKg).filter(Boolean);
-  const range = prices.length ? ` Prices from ₹${Math.min(...prices)} to ₹${Math.max(...prices)} per kg.` : '';
-  return { reply: `Found ${cards.length} upcoming trip${cards.length === 1 ? '' : 's'} from ${cards[0].from} to ${cards[0].to}, the soonest on ${fmtDate(cards[0].date)}.${range} Tap one to send a request.`, cards };
+  const lo = Math.min(...prices), hi = Math.max(...prices);
+  const range = !prices.length ? '' : lo === hi ? ` ₹${lo} per kg.` : ` Prices from ₹${lo} to ₹${hi} per kg.`;
+  const lead = where ? `${plural(cards.length, 'upcoming trip')} ${where}${day}` : `The soonest ${plural(cards.length, 'upcoming trip')} on Kabutar${day}`;
+  return { reply: `${lead}, the first on ${fmtDate(cards[0].date)}.${range} Tap one to send a request.`, cards };
+}
+
+// The signed-in person's own parcels and trips, summarised without AI
+async function answerMine(user) {
+  if (!user) return { reply: 'Log in first and I can show your parcels, trips and deals. Tap Log in at the top of the screen.', cards: [] };
+  const me = await data.myActivity(user);
+  const live = me.parcels.filter(p => !/completed/.test(p.status));
+  const lines = live.slice(0, 5).map(p => {
+    const who = p.otherPerson ? ` with ${p.otherPerson}` : '';
+    const step = p.lastTripStatus ? `, latest update: ${p.lastTripStatus.replace(/_/g, ' ')}` : '';
+    return `• ${p.route} (${p.role}${who}): ${p.status}${step}`;
+  });
+  const trips = me.upcomingTrips.slice(0, 3).map(t => `• Trip ${t.route} on ${fmtDate(t.dates[0])}, ${t.kgSpace} kg at ₹${t.pricePerKg}/kg`);
+  if (!lines.length && !trips.length) {
+    return { reply: `You have no active parcels or upcoming trips right now.${me.idVerification !== 'verified' ? ' Verify your ID to post trips.' : ''} [Send a parcel](/parcels) or [post a trip](/trips).`, cards: [] };
+  }
+  const parts = [];
+  if (lines.length) parts.push(`Your active parcels:\n${lines.join('\n')}`);
+  if (trips.length) parts.push(`Your upcoming trips:\n${trips.join('\n')}`);
+  parts.push('[Open My parcels](/my-parcels)');
+  return { reply: parts.join('\n\n'), cards: [] };
 }
 
 // POST /api/assistant/chat { messages: [{ role, content }], page }
@@ -84,7 +122,10 @@ router.post('/chat', optionalAuth, limiter, async (req, res) => {
       aiAllowed = used < AI_PER_USER_PER_DAY;
     }
 
-    if (local.source === 'search' && !(aiAllowed && merged.length > 1)) {
+    // Live lookups run free on the first question; follow-ups go to the AI when it is on (it has the context)
+    if (local.mine && !(aiAllowed && merged.length > 1)) {
+      out = { ...(await answerMine(user)), unsure: false, source: 'my-activity' };
+    } else if (local.source === 'search' && !(aiAllowed && merged.length > 1)) {
       out = { ...(await answerSearch(local.search, user)), unsure: false, source: 'search' };
     } else if (!local.unsure && (local.confident || !aiAllowed || ['greeting', 'thanks'].includes(local.source)) && merged.length === 1) {
       out = { reply: local.reply, cards: [], unsure: false, source: local.source };

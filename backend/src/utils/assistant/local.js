@@ -12,7 +12,7 @@ const STOP = new Set((
 
 const SYNONYMS = {
   shipping: 'send', ship: 'send', courier: 'send', bhejna: 'send', bhej: 'send',
-  otp: 'code', cost: 'price', charges: 'price', charge: 'price', fees: 'price', fee: 'price', paisa: 'price', rate: 'price',
+  otp: 'code', cost: 'price', paisa: 'price', rate: 'price', fees: 'fee', charges: 'charge',
   aadhar: 'aadhaar', verification: 'verify', verified: 'verify', kyc: 'verify',
   cancelled: 'cancel', cancellation: 'cancel', refund: 'payment', upi: 'payment', pay: 'payment',
   tracking: 'track', status: 'track', contact: 'support', helpline: 'support', complaint: 'support',
@@ -54,22 +54,54 @@ function bestEntry(question, extra = []) {
   return best;
 }
 
-// "trips from delhi to patna", "delhi se patna parcel", "anyone going to pune"
+const NOT_CITY = /\b(how|what|my|your|delete|send|post|pay|get|do|make|cancel|change|verify|become|use|contact|earn|carry|account|code|money|price|app|i|can|it|this|that|work|works|me|you|login|kabutar|deliver|reach)\b/;
+const FILLER = /\b(from|any|anyone|trips?|travell?ers?|parcels?|requests?|show|find|list|latest|recent|active|available|upcoming|open|all|is|are|there|going|me|for|a|the|someone|who|people|please|today|tomorrow|kal|aaj|this|week|next|on|by|ke|ki|ka|liye|jaa|ja|raha|rahe|koi|hai)\b/g;
+const cleanCity = (s) => s.replace(FILLER, ' ').replace(/\s+/g, ' ').trim();
+const looksLikeCity = (s) => s && s.length >= 3 && s.split(' ').length <= 3 && !NOT_CITY.test(s);
+
+function whenFrom(q) {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  if (/\b(tomorrow|kal)\b/.test(q)) d.setDate(d.getDate() + 1);
+  else if (!/\b(today|aaj)\b/.test(q)) return undefined;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Live listing questions:
+//   "trips from delhi to patna", "delhi se patna parcel"      -> both cities
+//   "travellers going to pune", "parcels from jaipur"          -> one city
+//   "show latest trips", "any open parcel requests today"      -> browse everything
 function routeQuery(question) {
   const q = normalize(question);
-  const kind = /\b(parcel|parcels|package|request|requests|samaan)\b/.test(q) && !/\b(trip|trips|traveller|travellers|going|jaa|ja raha|send|sending|bhej|bhejna|courier)\b/.test(q) ? 'parcels' : 'trips';
-  // Needs a route word so "how to delete my account" is not read as a route
-  if (!/\b(from|se|trips?|travell?ers?|parcels?|going|jaa|ja raha|anyone)\b/.test(q)) return null;
-  // Prefer the words after the last "from"
+  const wantsParcels = /\b(parcel|parcels|package|request|requests|samaan)\b/.test(q) && !/\b(trip|trips|traveller|travellers|going|jaa|ja raha|send|sending|bhej|bhejna|courier)\b/.test(q);
+  const kind = wantsParcels ? 'parcels' : 'trips';
+  const date = kind === 'trips' ? whenFrom(q) : undefined;
+  // Needs a listing word so "how to delete my account" is not read as a route
+  if (!/\b(from|se|trips?|travell?ers?|parcels?|requests?|going|jaa|ja raha|anyone)\b/.test(q)) return null;
+  // Both cities. Prefer the words after the last "from".
   const tail = q.includes(' from ') || q.startsWith('from ') ? q.slice(q.lastIndexOf('from ') + 5) : q;
-  const m = tail.match(/([a-z][a-z ]{1,30}?)\s+(?:to|se)\s+([a-z][a-z ]{1,30}?)(?:\s+(?:on|by|this|next|tomorrow|today|kal|ke|ki|trip|trips|parcel|parcels|traveller|travellers)\b.*)?$/);
-  if (!m) return null;
-  const clean = (s) => s.replace(/\b(from|any|anyone|trips?|travell?ers?|parcels?|show|find|is|are|there|going|me|for|a|the|someone|who|people)\b/g, ' ').replace(/\s+/g, ' ').trim();
-  const from = clean(m[1]), to = clean(m[2]);
-  const NOT_CITY = /\b(how|what|my|your|delete|send|post|pay|get|do|make|cancel|change|verify|become|use|contact|earn|carry|account|code|money|price|app|i|can)\b/;
-  if (!from || !to || from.length < 3 || to.length < 3 || NOT_CITY.test(from) || NOT_CITY.test(to)) return null;
-  if (from.split(' ').length > 3 || to.split(' ').length > 3) return null;
-  return { kind, from, to };
+  const both = tail.match(/([a-z][a-z ]{1,30}?)\s+(?:to|se)\s+([a-z][a-z ]{1,30}?)(?:\s+(?:on|by|this|next|tomorrow|today|kal|aaj|ke|ki|trip|trips|parcel|parcels|traveller|travellers)\b.*)?$/);
+  if (both) {
+    const from = cleanCity(both[1]), to = cleanCity(both[2]);
+    if (looksLikeCity(from) && looksLikeCity(to)) return { kind, from, to, date };
+  }
+  // A question about how something works, not a request to list ("can i send parcel to dubai")
+  if (/\b(my|mera|meri|mere|how|kaise|why|what|kya|can|should|does|is it)\b/.test(q) && !/\b(any|anyone|show|find|list|koi)\b/.test(q)) return null;
+  // One city: "to pune" / "for pune" / "from jaipur"
+  const toOnly = q.match(/\b(?:to|for|towards)\s+([a-z][a-z ]{1,30}?)(?:\s+(?:on|by|this|next|tomorrow|today|kal|aaj)\b.*)?$/);
+  if (toOnly && looksLikeCity(cleanCity(toOnly[1]))) return { kind, from: '', to: cleanCity(toOnly[1]), date };
+  const fromOnly = q.match(/\bfrom\s+([a-z][a-z ]{1,30}?)(?:\s+(?:on|by|this|next|tomorrow|today|kal|aaj)\b.*)?$/);
+  if (fromOnly && looksLikeCity(cleanCity(fromOnly[1]))) return { kind, from: cleanCity(fromOnly[1]), to: '', date };
+  // No city: browse when asked to show/list
+  if (/\b(show|list|latest|recent|active|available|upcoming|open|new|all|any|koi|kaun)\b/.test(q) && !cleanCity(q).replace(/\bnew\b/g, '').trim()) return { kind, from: '', to: '', date, browse: true };
+  return null;
+}
+
+// "my parcels", "where is my parcel", "status of my trip", "meri parcel kahan hai"
+function wantsMyActivity(question) {
+  const q = normalize(question);
+  return /\b(my|mera|meri|mere)\b/.test(q)
+    && /\b(parcels?|trips?|requests?|deals?|deliver(y|ies)|orders?|bookings?|activity|status|points)\b/.test(q)
+    && !/\b(how|kaise|delete|edit|change|cancel|post|add|damaged|lost|broken|stolen|missing|code|expired|wrong|heavier|limit)\b/.test(q);
 }
 
 const GREETING = /^(hi+|hello+|hey+|namaste|hii+|good (morning|afternoon|evening))\b/;
@@ -83,6 +115,7 @@ function answerLocally(question, extraEntries = []) {
   }
   if (THANKS.test(q) && q.split(' ').length <= 4) return { reply: 'Happy to help. Anything else?', unsure: false, source: 'thanks' };
 
+  if (wantsMyActivity(question)) return { reply: '', unsure: false, source: 'my-activity', mine: true };
   const route = routeQuery(question);
   if (route) return { reply: '', unsure: false, source: 'search', search: route };
 
@@ -94,4 +127,4 @@ function answerLocally(question, extraEntries = []) {
   return { reply: '', unsure: true, source: 'none' };
 }
 
-module.exports = { answerLocally, routeQuery, bestEntry, tokens };
+module.exports = { answerLocally, routeQuery, wantsMyActivity, bestEntry, tokens };

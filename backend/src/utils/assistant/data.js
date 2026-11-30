@@ -20,7 +20,7 @@ async function searchTrips({ from, to, date } = {}, viewer) {
   const toQ = to ? keyPrefix(to) : null;
   if (fromQ) filter.fromKey = fromQ;
   if (toQ) filter.toKey = toQ;
-  if (!fromQ && !toQ) return [];
+  const browse = !fromQ && !toQ; // no city: the soonest upcoming trips anywhere
   const today = startOfToday();
   if (date && !Number.isNaN(new Date(date).getTime())) {
     const d = new Date(date); d.setHours(0, 0, 0, 0);
@@ -33,7 +33,7 @@ async function searchTrips({ from, to, date } = {}, viewer) {
 
   const trips = await Trip.find(filter)
     .populate('userId', 'name kycStatus rating totalRatings tripsCompleted')
-    .sort({ createdAt: -1 }).limit(12).lean();
+    .sort({ createdAt: -1 }).limit(browse ? 40 : 12).lean();
   const committed = await getCommittedWeightMany(trips.map(t => t._id));
   return trips
     .filter(t => t.userId)
@@ -54,7 +54,6 @@ async function searchTrips({ from, to, date } = {}, viewer) {
 async function searchParcels({ from, to } = {}, viewer) {
   const fromQ = from ? keyPrefix(from) : null;
   const toQ = to ? keyPrefix(to) : null;
-  if (!fromQ && !toQ) return [];
   const filter = { status: 'open', createdAt: { $gte: new Date(Date.now() - 30 * DAY) } };
   if (fromQ) filter.fromKey = fromQ;
   if (toQ) filter.toKey = toQ;

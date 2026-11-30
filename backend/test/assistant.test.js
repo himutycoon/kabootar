@@ -34,7 +34,7 @@ test('free engine: picks the right answer and recognises route searches', () => 
   assert.equal(answerLocally('how does the pickup code work?').source, 'pickup-code');
   assert.equal(answerLocally('can I send liquids').source, 'prohibited');
   assert.equal(answerLocally('how to delete my account').source, 'account');
-  assert.deepEqual(answerLocally('trips from new delhi to patna').search, { kind: 'trips', from: 'new delhi', to: 'patna' });
+  assert.deepEqual(answerLocally('trips from new delhi to patna').search, { kind: 'trips', from: 'new delhi', to: 'patna', date: undefined });
   assert.equal(answerLocally('how to send parcel from delhi to patna').search.kind, 'trips', 'a sender wants travellers');
   assert.equal(answerLocally('delhi se patna parcel').search.kind, 'parcels');
   assert.equal(answerLocally('what is the weather in goa').unsure, true);
@@ -58,8 +58,8 @@ test('chat route: answers, searches, logs, falls back honestly and takes feedbac
 
   const route = await ask([{ role: 'user', content: 'any trips from Delhi to Patna?' }], 'u1');
   assert.equal(route.body.cards.length, 1);
-  assert.match(route.body.reply, /Found 1 upcoming trip/);
-  assert.deepEqual(searches[0], ['trips', { from: 'delhi', to: 'patna' }]);
+  assert.match(route.body.reply, /1 upcoming trip from Delhi to Patna/);
+  assert.deepEqual(searches[0], ['trips', { from: 'delhi', to: 'patna', date: undefined }]);
 
   const taught = await ask([{ role: 'user', content: 'can I send my pet dog?' }]);
   assert.match(taught.body.reply, /does not carry pets/, 'admin-taught answers are used');
