@@ -175,7 +175,7 @@ export default function Layout() {
         </div>
       </main>
 
-      {KABU_SCREENS[path] && !typing && <Suspense fallback={null}><AssistantBubble context={KABU_SCREENS[path]} /></Suspense>}
+      {KABU_SCREENS[path] && <Suspense fallback={null}><AssistantBubble context={KABU_SCREENS[path]} hideButton={typing} /></Suspense>}
 
       {/* Bottom navigation */}
       <nav className={`fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 ${typing ? 'hidden' : ''}`}
