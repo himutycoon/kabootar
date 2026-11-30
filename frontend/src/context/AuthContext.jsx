@@ -1,5 +1,4 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import { auth } from '../lib/firebase';
 import api from '../lib/api';
 import { connectSocket, disconnectSocket, getSocket } from '../lib/socket';
 import { initPushNotifications } from '../lib/pushNotifications';
@@ -75,7 +74,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
-    await auth.signOut().catch(() => {});
+    await import('../lib/firebase').then(({ auth }) => auth.signOut()).catch(() => {});
     localStorage.removeItem('kabootar_token');
     localStorage.removeItem('kabootar_user');
     clearCache();
@@ -88,7 +87,7 @@ export const AuthProvider = ({ children }) => {
       const { data } = await api.get('/auth/me');
       localStorage.setItem('kabootar_user', JSON.stringify(data.user));
       setUser(data.user);
-    } catch {}
+    } catch { /* best effort: nothing to show the user */ }
   };
 
   // Connect socket and register push on every launch, not just right after login,
@@ -140,7 +139,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     // Delivery confirmed by traveller — prompt sender
-    const onAwaitingConfirmation = (data) => {
+    const onAwaitingConfirmation = () => {
       import('react-hot-toast').then(({ default: toast }) => {
         toast(
           '📦 Your parcel has arrived! Open My Parcels to confirm receipt.',

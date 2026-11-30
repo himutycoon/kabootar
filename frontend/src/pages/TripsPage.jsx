@@ -21,6 +21,9 @@ import MobileResultsSearch from '../components/mobile/MobileResultsSearch';
 import { ScreenHeader, Segmented, CardSkeleton } from '../components/mobile/ui';
 import { m } from '../components/mobile/styles';
 import { Route, SearchX } from 'lucide-react';
+import ShowMore from '../components/ShowMore';
+const mergeById = (prev, next) => { const seen = new Set(prev.map(x => x._id)); return [...prev, ...next.filter(x => !seen.has(x._id))]; };
+
 import { RouteAlertButton } from '../components/ProfileExtras';
 import OfflineNotice from '../components/OfflineNotice';
 import { saveCache, readCache, isOffline } from '../lib/offlineCache';
@@ -75,6 +78,7 @@ export default function TripsPage() {
 
   const [trips,      setTrips]      = useState([]);
   const [exactDateMatch, setExactDateMatch] = useState(true);
+  const [more, setMore] = useState({ page: 1, hasMore: false, loading: false });
   const [myTrips,    setMyTrips]    = useState([]);
   const [loading,    setLoading]    = useState(false);
   const [fetchedAt,  setFetchedAt]  = useState(null);
@@ -112,9 +116,10 @@ export default function TripsPage() {
         const promises = [api.get('/trips', { params })];
         if (user) promises.push(api.get('/trips/my'));
         const [allRes, myRes] = await Promise.all(promises);
-        setTrips(allRes.data.trips);
+        setTrips(allRes.data.trips || []);
         setExactDateMatch(allRes.data.exactDateMatch !== false);
-        if (myRes) { setMyTrips(myRes.data.trips); saveCache('trips_mine', myRes.data.trips); }
+        setMore({ page: 1, hasMore: !!allRes.data.hasMore, loading: false });
+        if (myRes) { setMyTrips(myRes.data.trips || []); saveCache('trips_mine', myRes.data.trips || []); }
         setFetchedAt(Date.now());
         setOfflineAt(null);
         saveCache(cacheKey, { trips: allRes.data.trips, exactDateMatch: allRes.data.exactDateMatch });
@@ -132,6 +137,24 @@ export default function TripsPage() {
   }, [search.from, search.to, search.date, user]);
 
   useEffect(() => { fetchTrips(); }, [fetchTrips]);
+
+  const loadMoreTrips = async () => {
+    setMore(m => ({ ...m, loading: true }));
+    try {
+      const params = { page: more.page + 1 };
+      if (search.from) params.from = search.from;
+      if (search.to)   params.to   = search.to;
+      // When the exact day had no trips, the list shows any upcoming date; keep paging that list
+      if (search.date && exactDateMatch) params.date = search.date;
+      const { data } = await api.get('/trips', { params });
+      setTrips(prev => mergeById(prev, data.trips || []));
+      setMore({ page: more.page + 1, hasMore: !!data.hasMore, loading: false });
+    } catch {
+      toast.error("Couldn't load more travellers. Try again.");
+      setMore(m => ({ ...m, loading: false }));
+    }
+  };
+  const showMore = more.hasMore && activeFilter === 'all' && !loading ? <ShowMore onClick={loadMoreTrips} loading={more.loading} /> : null;
 
   // "My Trips" must load even before any route search (fetchTrips exits early without one)
   useEffect(() => {
@@ -273,7 +296,7 @@ export default function TripsPage() {
                   actionLabel={activeFilter !== 'all' ? 'Show all results' : undefined}
                   onAction={() => setActiveFilter('all')} />
               </Card>
-            ) : rows(filteredTrips)}
+            ) : <>{rows(filteredTrips)}{showMore}</>}
           </>
         )}
 
@@ -364,6 +387,7 @@ export default function TripsPage() {
                 </p>
               )}
               {filteredTrips.map(trip => <TripCard key={trip._id} trip={trip} />)}
+              {showMore}
             </>
           )}
         </div>

@@ -1,15 +1,16 @@
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import KabutarLoader from './KabutarLoader';
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, Suspense, lazy } from 'react';
 import { Home, Compass, MessageCircle, Bell, Plus, Send, Package, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import useActiveDeliveries from '../hooks/useActiveDeliveries';
 import { useAuthGate } from '../hooks/useAuthGate';
 import api from '../lib/api';
 import { getSocket } from '../lib/socket';
-import PostTripModal from './PostTripModal';
-import PostParcelModal from './PostParcelModal';
-import DesktopHeader from './desktop/DesktopHeader';
+// Loaded on first use: the post forms and the desktop header are not needed to show the first screen
+const PostTripModal = lazy(() => import('./PostTripModal'));
+const PostParcelModal = lazy(() => import('./PostParcelModal'));
+const DesktopHeader = lazy(() => import('./desktop/DesktopHeader'));
 import { useDesktopWeb } from '../hooks/useDesktopWeb';
 import { Sheet, ListRow } from './mobile/ui';
 
@@ -96,22 +97,24 @@ export default function Layout() {
   const openMessages = () => authGate(() => { setChatUnread(0); navigate('/messages'); });
 
   const postModals = (
-    <>
+    <Suspense fallback={null}>
       {showTripModal && (
         <PostTripModal onClose={() => setShowTripModal(false)} onSuccess={() => setShowTripModal(false)} />
       )}
       {showParcelModal && (
         <PostParcelModal onClose={() => setShowParcelModal(false)} onSuccess={() => setShowParcelModal(false)} />
       )}
-    </>
+    </Suspense>
   );
 
   // ── Desktop browser shell (the Capacitor app never takes this branch) ──
   if (isDesktopWeb) {
     return (
       <div className="min-h-screen bg-canvas font-inter text-slate-900 antialiased">
-        <DesktopHeader chatUnread={chatUnread} notifUnread={notifUnread}
-          onOpenNotifications={openAlerts} onOpenMessages={openMessages} onPost={handleFab} />
+        <Suspense fallback={<div className="h-16 border-b border-slate-200 bg-white" />}>
+          <DesktopHeader chatUnread={chatUnread} notifUnread={notifUnread}
+            onOpenNotifications={openAlerts} onOpenMessages={openMessages} onPost={handleFab} />
+        </Suspense>
         <main className="max-w-[1280px] mx-auto px-8 py-8">
           <Suspense fallback={<KabutarLoader fullPage text={null} />}><Outlet /></Suspense>
         </main>

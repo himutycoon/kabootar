@@ -41,7 +41,8 @@ export default function LocationFilterBar({
 
       {/* ── Filter chips ── */}
       <div className="flex gap-2 overflow-x-auto pb-0.5 no-scrollbar" style={{ scrollbarWidth: 'none' }}>
-        {CHIPS.map(({ id, Icon, label }) => {
+        {CHIPS.map(({ id, Icon: chipIcon, label }) => {
+          const ChipIcon = chipIcon;
           const active  = activeFilter === id;
           const loading = id === 'nearby' && loc.loading;
           return (
@@ -55,7 +56,7 @@ export default function LocationFilterBar({
             >
               {loading
                 ? <Loader size={14} className="animate-spin" />
-                : <Icon size={14} />}
+                : <ChipIcon size={14} />}
               {label}
               {active && id !== 'all' && <span className="w-1.5 h-1.5 rounded-full bg-white/70 ml-0.5" />}
             </button>

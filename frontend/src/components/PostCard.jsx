@@ -24,7 +24,7 @@ export default function PostCard({ post: initial, onOpen }) {
           ? [...(p.likes || []), user._id]
           : (p.likes || []).filter(id => id !== user._id),
       }));
-    } catch {}
+    } catch { /* best effort: nothing to show the user */ }
   };
 
   const handleShare = async () => {

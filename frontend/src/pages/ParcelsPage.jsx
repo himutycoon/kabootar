@@ -19,6 +19,9 @@ import MobileResultsSearch from '../components/mobile/MobileResultsSearch';
 import { ScreenHeader, Segmented, CardSkeleton } from '../components/mobile/ui';
 import { m } from '../components/mobile/styles';
 import { Package, SearchX } from 'lucide-react';
+import ShowMore from '../components/ShowMore';
+const mergeById = (prev, next) => { const seen = new Set(prev.map(x => x._id)); return [...prev, ...next.filter(x => !seen.has(x._id))]; };
+
 import { RouteAlertButton } from '../components/ProfileExtras';
 import OfflineNotice from '../components/OfflineNotice';
 import { saveCache, readCache, isOffline } from '../lib/offlineCache';
@@ -60,6 +63,7 @@ export default function ParcelsPage() {
   const routerLoc = useLocation();
 
   const [parcels,     setParcels]     = useState([]);
+  const [more,        setMore]        = useState({ page: 1, hasMore: false, loading: false });
   const [myParcels,   setMyParcels]   = useState([]);
   const [loading,     setLoading]     = useState(false);
   const [fetchedAt,   setFetchedAt]   = useState(null);
@@ -94,8 +98,9 @@ export default function ParcelsPage() {
         const promises = [api.get('/parcels', { params })];
         if (user) promises.push(api.get('/parcels/my'));
         const [allRes, myRes] = await Promise.all(promises);
-        setParcels(allRes.data.parcels);
-        if (myRes) setMyParcels(myRes.data.parcels);
+        setParcels(allRes.data.parcels || []);
+        setMore({ page: 1, hasMore: !!allRes.data.hasMore, loading: false });
+        if (myRes) setMyParcels(myRes.data.parcels || []);
         setFetchedAt(Date.now());
         setOfflineAt(null);
         saveCache(cacheKey, allRes.data.parcels);
@@ -108,6 +113,21 @@ export default function ParcelsPage() {
   }, [search.from, search.to, user]);
 
   useEffect(() => { fetchParcels(); }, [fetchParcels]);
+
+  const loadMoreParcels = async () => {
+    setMore(m => ({ ...m, loading: true }));
+    try {
+      const params = { page: more.page + 1 };
+      if (search.from) params.from = search.from;
+      if (search.to)   params.to   = search.to;
+      const { data } = await api.get('/parcels', { params });
+      setParcels(prev => mergeById(prev, data.parcels || []));
+      setMore({ page: more.page + 1, hasMore: !!data.hasMore, loading: false });
+    } catch {
+      toast.error("Couldn't load more requests. Try again.");
+      setMore(m => ({ ...m, loading: false }));
+    }
+  };
 
   // "My Requests" must load even before any route search (fetchParcels exits early without one)
   useEffect(() => {
@@ -234,6 +254,7 @@ export default function ParcelsPage() {
             ))}
           </Card>
         )}
+        {tab !== 'mine' && more.hasMore && activeFilter === 'all' && !loading && <ShowMore onClick={loadMoreParcels} loading={more.loading} />}
         {modals}
       </div>
     );
@@ -305,6 +326,7 @@ export default function ParcelsPage() {
                 onFindMatch={() => authGate(() => setMatchParcel(parcel))}
                 onEdit={tab === 'mine' ? () => setEditingParcel(parcel) : undefined} />
             ))}
+            {tab !== 'mine' && more.hasMore && activeFilter === 'all' && !loading && <ShowMore onClick={loadMoreParcels} loading={more.loading} />}
           </>
         )}
       </div>

@@ -100,13 +100,13 @@ async function initWebPush() {
 export async function subscribeToRoute(fromCity, toCity) {
   try {
     await api.post('/auth/me/fcm-subscribe', { topics: [routeTopic(fromCity, toCity)] });
-  } catch {}
+  } catch { /* best effort: nothing to show the user */ }
 }
 
 export async function unsubscribeFromRoute(fromCity, toCity) {
   try {
     await api.post('/auth/me/fcm-unsubscribe', { topics: [routeTopic(fromCity, toCity)] });
-  } catch {}
+  } catch { /* best effort: nothing to show the user */ }
 }
 
 // ── Shared helpers ────────────────────────────────────────────────────────────

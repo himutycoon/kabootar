@@ -1,5 +1,5 @@
 import { saveCache, readCache } from '../../lib/offlineCache';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
 import {
@@ -10,8 +10,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useAuthGate } from '../../hooks/useAuthGate';
 import api from '../../lib/api';
 import { getTripDates, formatTripDatesShort } from '../../lib/tripDates';
-import PostTripModal from '../../components/PostTripModal';
-import PostParcelModal from '../../components/PostParcelModal';
+const PostTripModal = lazy(() => import('../../components/PostTripModal'));
+const PostParcelModal = lazy(() => import('../../components/PostParcelModal'));
 import MobileRouteSearch from '../../components/mobile/MobileRouteSearch';
 import { SectionTitle, Sheet, ErrorState } from '../../components/mobile/ui';
 import { m } from '../../components/mobile/styles';
@@ -310,13 +310,15 @@ export default function MobileHome() {
           <p className="text-[15px] text-slate-700 leading-relaxed whitespace-pre-line">{story.content}</p>
         </Sheet>
       )}
-      {showTrip && (
-        <PostTripModal onClose={() => setShowTrip(false)}
-          onSuccess={trip => { setMyTrips(prev => [trip, ...prev]); setShowTrip(false); }} />
-      )}
-      {showParcel && (
-        <PostParcelModal onClose={() => setShowParcel(false)} onSuccess={() => { setShowParcel(false); loadFeed(); }} />
-      )}
+      <Suspense fallback={null}>
+        {showTrip && (
+          <PostTripModal onClose={() => setShowTrip(false)}
+            onSuccess={trip => { setMyTrips(prev => [trip, ...prev]); setShowTrip(false); }} />
+        )}
+        {showParcel && (
+          <PostParcelModal onClose={() => setShowParcel(false)} onSuccess={() => { setShowParcel(false); loadFeed(); }} />
+        )}
+      </Suspense>
     </div>
   );
 }

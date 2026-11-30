@@ -9,7 +9,7 @@ export default function SplashScreen({ onDone }) {
   useEffect(() => {
     let seen = false;
     try { seen = !!localStorage.getItem('kabutar_splash_seen'); localStorage.setItem('kabutar_splash_seen', '1'); } catch { /* storage unavailable */ }
-    const T = seen ? [250, 450, 800, 1250] : [900, 1500, 2900, 3400];
+    const T = seen ? [100, 220, 420, 700] : [900, 1500, 2600, 3000];
     const timers = [
       setTimeout(() => setPhase(2), T[0]),
       setTimeout(() => setPhase(3), T[1]),
