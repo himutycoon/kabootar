@@ -179,69 +179,64 @@ https://app.kabutar.in`
     const ItemIcon = DESK_ITEM_ICON[parcel.itemType] || Package;
     const [stLabel, stCls] = DESK_STATUS[parcel.status] || [parcel.status, 'bg-slate-100 text-slate-600'];
     const hasSender = sender && typeof sender === 'object';
-    const sBtn = 'h-10 px-4 rounded-xl text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors';
+    const sBtn = 'h-9 px-3 rounded-lg text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors';
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-4">
+      <div className="bg-white border border-slate-200 rounded-2xl px-3.5 py-3">
         <div className="flex items-start gap-3">
-          <span className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><ItemIcon size={18} /></span>
+          <span className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5"><ItemIcon size={17} /></span>
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 text-[16px] font-semibold text-slate-900 min-w-0">
+            <div className="flex items-center gap-1.5 text-[15px] font-semibold text-slate-900 min-w-0">
               <span className="truncate">{parcel.fromCity}</span><span className="text-slate-400 shrink-0">→</span><span className="truncate">{parcel.toCity}</span>
             </div>
-            <div className="text-[13px] text-slate-500 mt-0.5">{ITEM_LABEL[parcel.itemType] || 'Item'} · approx {parcel.weight} kg · {timeAgo}</div>
+            <p className="text-[12.5px] text-slate-500 truncate">{ITEM_LABEL[parcel.itemType] || 'Item'} · {parcel.weight} kg · {timeAgo}</p>
           </div>
-          <button type="button" onClick={handleShare} aria-label="Share on WhatsApp"
-            className="w-9 h-9 -mr-2 -mt-1 rounded-full text-slate-400 active:bg-emerald-50 active:text-emerald-600 flex items-center justify-center shrink-0"><WAIcon /></button>
+          <div className="text-right shrink-0">
+            <p className="text-[15px] font-bold text-slate-900 leading-tight">{parcel.offeredPrice ? `₹${parcel.offeredPrice}` : 'Open'}</p>
+            <p className="text-[11.5px] text-slate-500">{parcel.neededBy ? `by ${format(new Date(parcel.neededBy), 'd MMM')}` : 'price'}</p>
+          </div>
         </div>
 
-        {parcel.description && <p className="text-[14px] text-slate-600 mt-3 line-clamp-2">{parcel.description}</p>}
-        {parcel.photos?.length > 0 && <div className="mt-3"><PhotoStrip photos={parcel.photos} size={64} /></div>}
-        {parcel.pickupStation && (
-          <p className="flex items-center gap-1.5 text-[13px] text-slate-500 mt-1.5 min-w-0"><MapPin size={13} className="shrink-0" /><span className="truncate">{parcel.pickupStation}</span></p>
+        {parcel.description && <p className="text-[13px] text-slate-600 mt-2 line-clamp-1">{parcel.description}</p>}
+        {parcel.photos?.length > 0 && <div className="mt-2"><PhotoStrip photos={parcel.photos} size={48} /></div>}
+        {(parcel.pickupStation || isOwn) && (
+          <div className="flex items-center gap-2 mt-1.5 min-w-0">
+            {isOwn && <span className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-md shrink-0 ${stCls}`}>{stLabel}</span>}
+            {parcel.pickupStation && <span className="flex items-center gap-1 text-[12px] text-slate-500 min-w-0"><MapPin size={12} className="shrink-0" /><span className="truncate">{parcel.pickupStation}</span></span>}
+          </div>
         )}
 
-        <div className="flex items-center gap-2 mt-3 flex-wrap">
-          <span className={`text-[12px] font-semibold px-2 py-1 rounded-lg ${stCls}`}>{stLabel}</span>
-          <span className="text-[13px] font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
-            {parcel.offeredPrice ? `Offers ₹${parcel.offeredPrice}` : 'Price open'}
-          </span>
-          {parcel.neededBy && (
-            <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
-              <CalendarDays size={13} /> By {format(new Date(parcel.neededBy), 'd MMM')}
-            </span>
-          )}
-        </div>
-
         {hasSender && !isOwn && (
-          <div className="flex items-center gap-3 mt-4 pt-3 border-t border-slate-100">
-            <span className="w-9 h-9 rounded-full overflow-hidden bg-slate-100 flex items-center justify-center text-sm font-semibold text-slate-600 shrink-0">
+          <div className="flex items-center gap-2.5 mt-2.5 pt-2.5 border-t border-slate-100">
+            <span className="w-8 h-8 rounded-full overflow-hidden bg-slate-100 flex items-center justify-center text-[12px] font-semibold text-slate-600 shrink-0">
               {sender.profileImage ? <img src={sender.profileImage} alt="" className="w-full h-full object-cover" loading="lazy" /> : sender.name?.[0]?.toUpperCase()}
             </span>
             <span className="flex-1 min-w-0">
-              <span className="flex items-center gap-1.5 min-w-0">
-                <span className="text-[14px] font-semibold text-slate-900 truncate">{sender.name}</span>
-                <VerifiedOrBadges user={sender} size={20} />
+              <span className="flex items-center gap-1 min-w-0">
+                <span className="text-[13px] font-semibold text-slate-900 truncate">{sender.name}</span>
+                <VerifiedOrBadges user={sender} size={16} />
               </span>
-              <span className="block text-[13px] text-slate-500 truncate">
-                {sender.totalRatings > 0 ? `★ ${sender.rating?.toFixed(1)} (${sender.totalRatings})` : 'No reviews yet'}{sender.city ? ` · ${sender.city}` : ''}
+              <span className="block text-[11.5px] text-slate-500 truncate">
+                {sender.totalRatings > 0 ? `★ ${sender.rating?.toFixed(1)} (${sender.totalRatings})` : 'New sender'}{sender.city ? ` · ${sender.city}` : ''}
               </span>
             </span>
+            <button type="button" onClick={handleShare} aria-label="Share on WhatsApp"
+              className="w-9 h-9 rounded-lg text-slate-400 active:bg-emerald-50 active:text-emerald-600 flex items-center justify-center shrink-0"><WAIcon /></button>
             <button type="button" onClick={() => authGate(() => navigate(`/chat/${sender._id}`))}
-              className={`${sBtn} bg-kb-500 active:bg-kb-600 text-white shrink-0`}><MessageCircle size={16} /> Chat</button>
+              className={`${sBtn} bg-kb-500 active:bg-kb-600 text-white shrink-0`}><MessageCircle size={14} /> Chat</button>
           </div>
         )}
 
         {isOwn && (onEdit || showDelete || onFindMatch) && (
-          <div className="flex gap-2 mt-4">
+          <div className="flex gap-2 mt-2.5 pt-2.5 border-t border-slate-100">
             {onFindMatch && parcel.status === 'open' && (
-              <button type="button" onClick={() => authGate(() => onFindMatch())} className={`${sBtn} flex-[2] bg-kb-500 active:bg-kb-600 text-white`}><Zap size={15} /> Find travellers</button>
+              <button type="button" onClick={() => authGate(() => onFindMatch())} className={`${sBtn} flex-[2] bg-kb-500 active:bg-kb-600 text-white`}><Zap size={14} /> Find travellers</button>
             )}
             {onEdit && parcel.status === 'open' && (
-              <button type="button" onClick={onEdit} className={`${sBtn} flex-1 border border-slate-200 text-slate-800 active:bg-slate-50`}><Edit2 size={15} /> Edit</button>
+              <button type="button" onClick={onEdit} className={`${sBtn} flex-1 border border-slate-200 text-slate-800 active:bg-slate-50`}><Edit2 size={14} /> Edit</button>
             )}
             {showDelete && (
               <button type="button" onClick={onDelete} aria-label="Delete request"
-                className="w-10 h-10 rounded-xl border border-red-200 text-red-600 active:bg-red-50 flex items-center justify-center shrink-0"><Trash2 size={16} /></button>
+                className="w-9 h-9 rounded-lg border border-red-200 text-red-600 active:bg-red-50 flex items-center justify-center shrink-0"><Trash2 size={15} /></button>
             )}
           </div>
         )}

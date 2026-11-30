@@ -514,14 +514,14 @@ export default function ProfilePage() {
   return (
     <div className="pb-6">
       {/* Header: identity on a soft warm wash */}
-      <section className="relative px-4 pt-5 pb-4 bg-gradient-to-b from-orange-50 via-orange-50/60 to-transparent">
+      <section className="relative px-4 pt-4 pb-3 bg-gradient-to-b from-orange-50 via-orange-50/60 to-transparent">
         <div className="flex items-center gap-4">
           <div className="relative shrink-0">
             <div className="rounded-full p-[3px] bg-gradient-to-br from-orange-400 to-amber-300">
-              <div className="rounded-full bg-white p-[2px]"><Avatar user={user} size={78} /></div>
+              <div className="rounded-full bg-white p-[2px]"><Avatar user={user} size={60} /></div>
             </div>
             <button type="button" onClick={() => photoRef.current?.click()} disabled={uploadingPhoto} aria-label="Change profile photo"
-              className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-white shadow-md border border-orange-100 text-orange-600 flex items-center justify-center">
+              className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-white shadow-md border border-orange-100 text-orange-600 flex items-center justify-center">
               {uploadingPhoto ? <span className="w-3.5 h-3.5 border-2 border-orange-200 border-t-orange-600 rounded-full animate-spin" /> : <Camera size={15} />}
             </button>
             <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoPick} />
@@ -529,11 +529,11 @@ export default function ProfilePage() {
           <button type="button" onClick={() => setEditing(true)} className="min-w-0 flex-1 flex items-center gap-2 text-left" aria-label="Edit profile">
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5">
-                <span className="text-[21px] font-bold text-slate-900 truncate">{user?.name || 'Your profile'}</span>
+                <span className="text-[18px] font-bold text-slate-900 truncate">{user?.name || 'Your profile'}</span>
                 {isVerified && <BadgeCheck size={20} className="text-orange-500 shrink-0" aria-label="ID verified" />}
               </span>
-              <span className="mt-1 inline-flex items-center h-6 px-2.5 rounded-full bg-emerald-50 text-emerald-700 text-[12px] font-semibold">{role}</span>
-              <span className="mt-1.5 flex items-center gap-1 text-[13px] text-slate-600">
+              <span className="mt-0.5 inline-flex items-center h-5 px-2 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold">{role}</span>
+              <span className="mt-1 flex items-center gap-1 text-[12.5px] text-slate-600">
                 <Star size={14} className="text-amber-400 fill-amber-400" />
                 {user?.totalRatings
                   ? <><b className="text-slate-900">{Number(user.rating).toFixed(1)}</b> ({user.totalRatings} review{user.totalRatings === 1 ? '' : 's'})</>
@@ -550,9 +550,9 @@ export default function ProfilePage() {
         )}
       </section>
 
-      <div className="px-4 space-y-5">
+      <div className="px-4 space-y-4">
         {/* Stats */}
-        <section className="grid grid-cols-3 bg-white rounded-2xl shadow-[0_6px_24px_-12px_rgba(234,88,12,0.35)] border border-orange-100/70 py-4">
+        <section className="grid grid-cols-3 bg-white rounded-2xl shadow-[0_6px_24px_-12px_rgba(234,88,12,0.35)] border border-orange-100/70 py-3">
           <Stat icon={Briefcase} value={stats.tripsPosted} label="Trips posted" />
           <Stat icon={Package} value={stats.parcelsSent} label="Parcels sent" border />
           <Stat icon={IndianRupee} value={rupees(earnings?.total || 0)} label="Earned" onClick={() => setSheet('earnings')} />
@@ -567,19 +567,19 @@ export default function ProfilePage() {
 
         {activeCount > 0 && (
           <section aria-label="Active deliveries">
-            <h2 className="mb-2 text-[17px] font-bold text-slate-900">Active deliveries <span className="text-slate-400 font-medium">· {activeCount}</span></h2>
+            <h2 className="mb-1.5 text-[15px] font-bold text-slate-900">Active deliveries <span className="text-slate-400 font-medium">· {activeCount}</span></h2>
             <ActiveDeliveries data={active.data} meId={user._id} onChanged={active.reload} />
           </section>
         )}
 
         {/* Earn while you travel */}
-        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-500 via-orange-500 to-amber-500 text-white p-5 shadow-[0_12px_30px_-12px_rgba(234,88,12,0.6)]">
-          <Plane size={86} strokeWidth={1.4} className="absolute -right-2 -top-3 text-white/25 rotate-12" aria-hidden="true" />
-          <Package size={70} strokeWidth={1.4} className="absolute right-6 bottom-2 text-white/30" aria-hidden="true" />
+        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-500 via-orange-500 to-amber-500 text-white px-4 py-3.5 shadow-[0_12px_30px_-12px_rgba(234,88,12,0.6)]">
+          <Plane size={64} strokeWidth={1.4} className="absolute -right-1 -top-2 text-white/25 rotate-12" aria-hidden="true" />
+          <Package size={50} strokeWidth={1.4} className="absolute right-5 bottom-1.5 text-white/30" aria-hidden="true" />
           <div className="relative max-w-[70%]">
-            <h2 className="text-[19px] font-bold leading-tight">Earn while you travel</h2>
-            <p className="mt-1.5 text-[13px] text-white/90 leading-snug">Carry items for others on your next trip and make extra income.</p>
-            <button type="button" onClick={postTrip} className="mt-4 inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-white text-orange-600 text-[14px] font-bold active:scale-95 transition-transform">
+            <h2 className="text-[16px] font-bold leading-tight">Earn while you travel</h2>
+            <p className="mt-1 text-[12.5px] text-white/90 leading-snug">Carry items for others on your next trip and make extra income.</p>
+            <button type="button" onClick={postTrip} className="mt-2.5 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-white text-orange-600 text-[13px] font-bold active:scale-95 transition-transform">
               Post a trip <ArrowRight size={16} />
             </button>
           </div>
@@ -587,8 +587,8 @@ export default function ProfilePage() {
 
         {/* Quick actions */}
         <section>
-          <h2 className="mb-3 text-[17px] font-bold text-slate-900">Quick actions</h2>
-          <div className="grid grid-cols-4 gap-2.5">
+          <h2 className="mb-2 text-[15px] font-bold text-slate-900">Quick actions</h2>
+          <div className="grid grid-cols-4 gap-2">
             <QuickAction icon={Plane} label="Post trip" tone="from-orange-500 to-orange-600" onClick={postTrip} />
             <QuickAction icon={Package} label="Send parcel" tone="from-violet-500 to-indigo-600" onClick={() => setEditingParcel('new')} />
             <QuickAction icon={ListChecks} label="My bookings" tone="from-emerald-500 to-green-600" onClick={() => navigate('/my-parcels')} />
@@ -652,7 +652,7 @@ export default function ProfilePage() {
         </Group>
 
         <section>
-          <h2 className="mb-2 text-[17px] font-bold text-slate-900">Privacy</h2>
+          <h2 className="mb-1.5 text-[15px] font-bold text-slate-900">Privacy</h2>
           <BlockedUsersList desktop />
         </section>
 
@@ -690,9 +690,9 @@ function Stat({ icon, value, label, border = false, onClick }) {
   const Tag = onClick ? 'button' : 'div';
   return (
     <Tag type={onClick ? 'button' : undefined} onClick={onClick} className={`flex flex-col items-center text-center px-1 ${border ? 'border-x border-orange-100' : ''}`}>
-      <Icon size={22} className="text-orange-500" strokeWidth={1.8} />
-      <span className="mt-1.5 text-[20px] font-bold text-slate-900 leading-none truncate max-w-full">{value}</span>
-      <span className="mt-1 text-[12px] text-slate-500">{label}</span>
+      <Icon size={18} className="text-orange-500" strokeWidth={1.8} />
+      <span className="mt-1 text-[17px] font-bold text-slate-900 leading-none truncate max-w-full">{value}</span>
+      <span className="mt-0.5 text-[11.5px] text-slate-500">{label}</span>
     </Tag>
   );
 }
@@ -700,9 +700,9 @@ function Stat({ icon, value, label, border = false, onClick }) {
 function QuickAction({ icon, label, tone, onClick }) {
   const Icon = icon;
   return (
-    <button type="button" onClick={onClick} className="flex flex-col items-center gap-2 py-3 rounded-2xl bg-white border border-slate-100 shadow-sm active:scale-95 transition-transform">
-      <span className={`w-11 h-11 rounded-xl bg-gradient-to-br ${tone} text-white flex items-center justify-center shadow-sm`}><Icon size={20} /></span>
-      <span className="text-[12px] font-medium text-slate-700 leading-tight text-center">{label}</span>
+    <button type="button" onClick={onClick} className="flex flex-col items-center gap-1.5 py-2.5 rounded-xl bg-white border border-slate-100 shadow-sm active:scale-95 transition-transform">
+      <span className={`w-9 h-9 rounded-lg bg-gradient-to-br ${tone} text-white flex items-center justify-center shadow-sm`}><Icon size={17} /></span>
+      <span className="text-[11.5px] font-medium text-slate-700 leading-tight text-center">{label}</span>
     </button>
   );
 }
@@ -710,7 +710,7 @@ function QuickAction({ icon, label, tone, onClick }) {
 function Group({ title, children }) {
   return (
     <section>
-      <h2 className="mb-2 text-[17px] font-bold text-slate-900">{title}</h2>
+      <h2 className="mb-1.5 text-[15px] font-bold text-slate-900">{title}</h2>
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm divide-y divide-slate-100 overflow-hidden">{children}</div>
     </section>
   );
@@ -719,11 +719,11 @@ function Group({ title, children }) {
 function Row({ icon, tone = 'slate', title, sub, onClick }) {
   const Icon = icon;
   return (
-    <button type="button" onClick={onClick} className="w-full flex items-center gap-3.5 px-4 min-h-[62px] py-3 text-left active:bg-slate-50">
-      <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${TONES[tone]}`}><Icon size={19} /></span>
+    <button type="button" onClick={onClick} className="w-full flex items-center gap-3 px-3.5 min-h-[52px] py-2.5 text-left active:bg-slate-50">
+      <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${TONES[tone]}`}><Icon size={16} /></span>
       <span className="flex-1 min-w-0">
-        <span className="block text-[15px] font-semibold text-slate-900">{title}</span>
-        {sub && <span className="block text-[13px] text-slate-500 mt-0.5 truncate">{sub}</span>}
+        <span className="block text-[14px] font-semibold text-slate-900">{title}</span>
+        {sub && <span className="block text-[12px] text-slate-500 truncate">{sub}</span>}
       </span>
       <ChevronRight size={18} className="text-slate-300 shrink-0" />
     </button>

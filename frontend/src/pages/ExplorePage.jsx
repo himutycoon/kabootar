@@ -195,12 +195,12 @@ export default function ExplorePage() {
       )}
 
       {!loading && (data?.trending?.length ?? 0) > 0 && !q && (
-        <section className="mt-6">
+        <section className="mt-4">
           <SectionTitle title="Popular routes" />
           <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 no-scrollbar" style={{ scrollbarWidth: 'none' }}>
             {data.trending.map(r => (
               <button key={`${r.from}-${r.to}`} type="button" onClick={() => navigate('/trips', { state: { from: r.from, to: r.to } })}
-                className="shrink-0 h-10 px-3.5 rounded-full bg-white border border-slate-200 flex items-center gap-2 text-[13px] font-semibold text-slate-800 active:bg-slate-50">
+                className="shrink-0 h-9 px-3 rounded-full bg-white border border-slate-200 flex items-center gap-1.5 text-[12.5px] font-semibold text-slate-800 active:bg-slate-50">
                 {r.from} <span className="text-slate-400">→</span> {r.to}
                 <span className="text-xs font-medium text-slate-400">{r.count}</span>
               </button>
@@ -209,7 +209,7 @@ export default function ExplorePage() {
         </section>
       )}
 
-      <section className="mt-6 space-y-3">
+      <section className="mt-4 space-y-2.5">
         <SectionTitle title={kind === 'trips' ? 'Available trips' : 'Recent parcel requests'}
           action={kind === 'trips' ? 'Search by route' : 'Search by route'}
           onAction={() => navigate(kind === 'trips' ? '/trips' : '/parcels')} />

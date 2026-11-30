@@ -242,92 +242,73 @@ https://app.kabutar.in`
 
   const hasTraveler = traveler && typeof traveler === 'object';
   const clickable = !isOwn && !isPast;
-  const sBtn = 'h-10 px-4 rounded-xl text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors';
+  const sBtn = 'h-9 px-3 rounded-lg text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors';
+  const meta = [TRANSPORT_LABELS[trip.transportMode], formatTripDatesLong(trip), dep && `${dep}${arr ? `–${arr}` : ''}`].filter(Boolean).join(' · ');
   return (
     <>
-      <div className={`bg-white border border-slate-200 rounded-2xl p-4 ${isPast ? 'opacity-60' : ''} ${clickable ? 'active:bg-slate-50' : ''}`}
+      <div className={`bg-white border border-slate-200 rounded-2xl px-3.5 py-3 ${isPast ? 'opacity-60' : ''} ${clickable ? 'active:bg-slate-50' : ''}`}
         onClick={() => { if (clickable) setShowDetail(true); }}>
 
-        {/* Who */}
+        {/* Route and price */}
+        <div className="flex items-start gap-3">
+          <span className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 mt-0.5"><Icon size={17} /></span>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5 text-[15px] font-semibold text-slate-900 min-w-0">
+              <span className="truncate">{trip.fromCity}</span><span className="text-slate-400 shrink-0">→</span><span className="truncate">{trip.toCity}</span>
+            </div>
+            <p className="text-[12.5px] text-slate-500 truncate">{meta}</p>
+          </div>
+          <div className="text-right shrink-0">
+            <p className="text-[15px] font-bold text-slate-900 leading-tight">₹{trip.pricePerKg}<span className="text-[11px] font-medium text-slate-400">/kg</span></p>
+            <p className="text-[11.5px] text-slate-500">{trip.availableWeight} kg free</p>
+          </div>
+        </div>
+        {(trip.pickupStation || trip.pnrNumber || trip.trainNumber || trip.flightNumber) && (
+          <div className="flex items-center gap-2 mt-1.5 pl-12 min-w-0">
+            {trip.pickupStation && <span className="flex items-center gap-1 text-[12px] text-slate-500 min-w-0"><MapPin size={12} className="shrink-0" /><span className="truncate">{trip.pickupStation}</span></span>}
+            <TicketBadge trip={trip} size="sm" />
+          </div>
+        )}
+
+        {/* Who and actions */}
         {isOwn ? (
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[12px] font-semibold uppercase tracking-wider text-slate-500">Your trip{isPast ? ' · Past' : ''}</span>
-            {!isPast && (
-              <button type="button" onClick={handleShare} aria-label="Share on WhatsApp"
-                className="w-9 h-9 -mr-2 rounded-full text-slate-400 active:bg-emerald-50 active:text-emerald-600 flex items-center justify-center"><WAIcon /></button>
-            )}
-          </div>
+          !isPast && (
+            <div className="flex items-center gap-2 mt-2.5 pt-2.5 border-t border-slate-100" onClick={e => e.stopPropagation()}>
+              <span className="flex-1 text-[12px] font-semibold uppercase tracking-wider text-slate-500">Your trip</span>
+              <button type="button" onClick={handleShare} aria-label="Share on WhatsApp" className="w-9 h-9 rounded-lg text-slate-400 active:bg-emerald-50 active:text-emerald-600 flex items-center justify-center"><WAIcon /></button>
+              {onEdit && <button type="button" onClick={onEdit} className={`${sBtn} border border-slate-200 text-slate-800 active:bg-slate-50`}><Edit2 size={14} /> Edit</button>}
+              {onMarkFull && <button type="button" onClick={onMarkFull} className={`${sBtn} border border-slate-200 text-slate-800 active:bg-slate-50`}><CheckCircle size={14} /> Full</button>}
+              {showDelete && <button type="button" onClick={onDelete} aria-label="Delete trip" className="w-9 h-9 rounded-lg border border-red-200 text-red-600 active:bg-red-50 flex items-center justify-center"><Trash2 size={15} /></button>}
+            </div>
+          )
         ) : hasTraveler && (
-          <div className="flex items-center gap-3 mb-3">
-            <span className="w-10 h-10 rounded-full overflow-hidden bg-slate-100 flex items-center justify-center shrink-0 text-sm font-semibold text-slate-600">
-              {traveler.profileImage ? <img src={traveler.profileImage} alt="" className="w-full h-full object-cover" loading="lazy" /> : traveler.name?.[0]?.toUpperCase()}
-            </span>
-            <span className="flex-1 min-w-0">
-              <span className="flex items-center gap-1.5 min-w-0">
-                <span className="text-[15px] font-semibold text-slate-900 truncate">{traveler.name}</span>
-                <VerifiedOrBadges user={traveler} size={20} />
+          <div className="flex items-center gap-2.5 mt-2.5 pt-2.5 border-t border-slate-100" onClick={e => e.stopPropagation()}>
+            <button type="button" onClick={() => !isPast && setShowProfile(true)} className="flex items-center gap-2 flex-1 min-w-0 text-left">
+              <span className="w-8 h-8 rounded-full overflow-hidden bg-slate-100 flex items-center justify-center shrink-0 text-[12px] font-semibold text-slate-600">
+                {traveler.profileImage ? <img src={traveler.profileImage} alt="" className="w-full h-full object-cover" loading="lazy" /> : traveler.name?.[0]?.toUpperCase()}
               </span>
-              <span className="flex items-center gap-1 text-[13px] text-slate-500">
-                {traveler.totalRatings > 0
-                  ? <><Star size={12} className="fill-amber-400 text-amber-400" /> <span className="font-semibold text-slate-700">{traveler.rating?.toFixed(1)}</span> ({traveler.totalRatings})</>
-                  : 'No reviews yet'}
-                {traveler.tripsCompleted > 0 && <span>· {traveler.tripsCompleted} deliveries</span>}
+              <span className="min-w-0">
+                <span className="flex items-center gap-1 min-w-0">
+                  <span className="text-[13px] font-semibold text-slate-900 truncate">{traveler.name}</span>
+                  <VerifiedOrBadges user={traveler} size={16} />
+                </span>
+                <span className="flex items-center gap-1 text-[11.5px] text-slate-500 truncate">
+                  {traveler.totalRatings > 0
+                    ? <><Star size={11} className="fill-amber-400 text-amber-400" />{traveler.rating?.toFixed(1)} ({traveler.totalRatings})</>
+                    : 'New traveller'}
+                  {traveler.tripsCompleted > 0 && <> · {traveler.tripsCompleted} trips</>}
+                </span>
               </span>
-            </span>
+            </button>
             {!isPast && (
-              <button type="button" onClick={handleShare} aria-label="Share on WhatsApp"
-                className="w-9 h-9 -mr-2 rounded-full text-slate-400 active:bg-emerald-50 active:text-emerald-600 flex items-center justify-center shrink-0"><WAIcon /></button>
+              <>
+                <button type="button" onClick={() => authGate(() => navigate(`/chat/${traveler._id}`))} aria-label="Chat"
+                  className="w-9 h-9 rounded-lg border border-slate-200 text-slate-700 active:bg-slate-50 flex items-center justify-center shrink-0"><MessageCircle size={16} /></button>
+                <button type="button" onClick={openRequest} className={`${sBtn} bg-kb-500 active:bg-kb-600 text-white shrink-0`}><Send size={14} /> Request</button>
+              </>
             )}
           </div>
         )}
-
-        {/* Route */}
-        <div className="flex items-center gap-2 text-[16px] font-semibold text-slate-900 min-w-0">
-          <span className="truncate">{trip.fromCity}</span>
-          <span className="text-slate-400 shrink-0">→</span>
-          <span className="truncate">{trip.toCity}</span>
-        </div>
-        <div className="flex items-center gap-1.5 text-[13px] text-slate-500 mt-1">
-          <Icon size={14} className="shrink-0" />
-          <span className="truncate">{TRANSPORT_LABELS[trip.transportMode]} · {formatTripDatesLong(trip)}</span>
-        </div>
-        {(dep || arr) && (
-          <div className="flex items-center gap-1.5 text-[13px] text-slate-500 mt-0.5">
-            <Clock size={13} className="shrink-0" />
-            <span>{dep && `Departs ${dep}`}{dep && arr ? ' · ' : ''}{arr && `Arrives ${arr}`}{duration ? ` (${duration})` : ''}</span>
-          </div>
-        )}
-        {trip.pickupStation && (
-          <div className="flex items-center gap-1.5 text-[13px] text-slate-500 mt-0.5 min-w-0">
-            <MapPin size={13} className="shrink-0" /><span className="truncate">{trip.pickupStation}</span>
-          </div>
-        )}
-
-        {/* Capacity + price */}
-        <div className="flex items-center gap-2 mt-3 flex-wrap">
-          <span className="text-[13px] font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">{trip.availableWeight} kg space</span>
-          <span className="text-[13px] font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">₹{trip.pricePerKg}/kg</span>
-          <TicketBadge trip={trip} />
-        </div>
-
-        {/* Actions */}
-        {!isPast && (clickable && hasTraveler ? (
-          <div className="grid grid-cols-2 gap-2 mt-4" onClick={e => e.stopPropagation()}>
-            <button type="button" onClick={() => authGate(() => navigate(`/chat/${traveler._id}`))}
-              className={`${sBtn} border border-slate-200 text-slate-800 active:bg-slate-50`}><MessageCircle size={16} /> Chat</button>
-            <button type="button" onClick={openRequest}
-              className={`${sBtn} bg-kb-500 active:bg-kb-600 text-white`}><Send size={15} /> Request to send</button>
-          </div>
-        ) : isOwn && (onMarkFull || onEdit || showDelete) ? (
-          <div className="flex gap-2 mt-4" onClick={e => e.stopPropagation()}>
-            {onEdit && <button type="button" onClick={onEdit} className={`${sBtn} flex-1 border border-slate-200 text-slate-800 active:bg-slate-50`}><Edit2 size={15} /> Edit</button>}
-            {onMarkFull && <button type="button" onClick={onMarkFull} className={`${sBtn} flex-1 border border-slate-200 text-slate-800 active:bg-slate-50`}><CheckCircle size={15} /> Mark full</button>}
-            {showDelete && (
-              <button type="button" onClick={onDelete} aria-label="Delete trip"
-                className="w-10 h-10 rounded-xl border border-red-200 text-red-600 active:bg-red-50 flex items-center justify-center shrink-0"><Trash2 size={16} /></button>
-            )}
-          </div>
-        ) : null)}
       </div>
 
       {modals}
