@@ -12,6 +12,7 @@ import {
   Plane, Bus, Car, ChevronDown, ChevronUp, Plus,
   Settings, ChevronRight, Award, Truck, MessageCircle, Gift,
   UserCheck, FileText, HelpCircle, Trash, Share2, Wallet, Bell, BellRing,
+  BadgeCheck, Briefcase, IndianRupee, ArrowRight, ListChecks, UserRound, Headphones,
 } from 'lucide-react';
 import PhoneVerifyModal from '../components/PhoneVerifyModal';
 import PostTripModal from '../components/PostTripModal';
@@ -76,6 +77,7 @@ export default function ProfilePage() {
   const [myParcels,        setMyParcels]        = useState([]);
   const [editingTrip,      setEditingTrip]      = useState(null);
   const [editingParcel,    setEditingParcel]    = useState(null);
+  const [stats,            setStats]            = useState({ tripsPosted: 0, parcelsSent: 0 });
 
   // ── new UI state ───────────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState('trips'); // trips | parcels | settings
@@ -93,11 +95,15 @@ export default function ProfilePage() {
     if (!user) return;
     const today = new Date(); today.setHours(0,0,0,0);
     api.get('/trips/my').then(r => {
-      setMyTrips(r.data.trips.filter(t => t.status === 'active' && hasUpcomingDate(t, today)));
+      const all = r.data.trips || [];
+      setMyTrips(all.filter(t => t.status === 'active' && hasUpcomingDate(t, today)));
+      setStats(s => ({ ...s, tripsPosted: all.length }));
     }).catch(() => {});
     api.get('/parcels/my').then(r => {
       const all = r.data.parcels || [];
       setMyParcels(all.filter(p => p.status === 'open'));
+      const sent = all.filter(p => String(p.userId?._id || p.userId) === String(user._id) && p.status !== 'cancelled');
+      setStats(s => ({ ...s, parcelsSent: sent.length }));
     }).catch(() => {});
   }, [user]);
 
@@ -500,157 +506,250 @@ export default function ProfilePage() {
     pending:  ['Pending verification', 'amber', 'Documents under review'],
     rejected: ['Action required', 'red', 'Re-upload your documents'],
   }[user?.kycStatus] || ['Not started', 'slate', 'Required to post trips'];
+  const isVerified = user?.kycStatus === 'verified';
+  const role = stats.tripsPosted && stats.parcelsSent ? 'Traveller & Sender'
+    : stats.tripsPosted ? 'Traveller' : stats.parcelsSent ? 'Sender' : 'New member';
+  const postTrip = () => (isVerified ? setEditingTrip('new') : navigate('/kyc'));
 
   return (
-    <div className="px-4 pt-4 pb-4 space-y-5">
-      {/* Identity card */}
-      <section className={`${m.card} p-5`}>
+    <div className="pb-6">
+      {/* Header: identity on a soft warm wash */}
+      <section className="relative px-4 pt-5 pb-4 bg-gradient-to-b from-orange-50 via-orange-50/60 to-transparent">
         <div className="flex items-center gap-4">
           <div className="relative shrink-0">
-            <Avatar user={user} size={76} />
+            <div className="rounded-full p-[3px] bg-gradient-to-br from-orange-400 to-amber-300">
+              <div className="rounded-full bg-white p-[2px]"><Avatar user={user} size={78} /></div>
+            </div>
             <button type="button" onClick={() => photoRef.current?.click()} disabled={uploadingPhoto} aria-label="Change profile photo"
-              className="absolute -bottom-0.5 -right-0.5 w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-600 flex items-center justify-center">
-              {uploadingPhoto ? <span className="w-3.5 h-3.5 border-2 border-slate-300 border-t-slate-700 rounded-full animate-spin" /> : <Camera size={15} />}
+              className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-white shadow-md border border-orange-100 text-orange-600 flex items-center justify-center">
+              {uploadingPhoto ? <span className="w-3.5 h-3.5 border-2 border-orange-200 border-t-orange-600 rounded-full animate-spin" /> : <Camera size={15} />}
             </button>
             <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoPick} />
           </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[20px] font-semibold text-slate-900 truncate">{user?.name || 'Your profile'}</h1>
-            <div className="mt-1"><Pill tone={kycM[1]}>{user?.kycStatus === 'verified' ? <UserCheck size={12} /> : <Shield size={12} />} {kycM[0]}</Pill></div>
-            <button type="button" onClick={() => setShowBadges(true)} className="mt-2 inline-flex items-center gap-2 h-8 -ml-1 px-1 rounded-lg active:bg-slate-100" aria-label="View your badges">
-              {earnedBadges.length > 0 ? <BadgeRow badges={earnedBadges} max={5} size={24} /> : null}
-              <span className="text-[13px] font-semibold text-kb-600">{earnedBadges.length > 0 ? 'All badges' : 'See how to earn badges'}</span>
+          <button type="button" onClick={() => setEditing(true)} className="min-w-0 flex-1 flex items-center gap-2 text-left" aria-label="Edit profile">
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1.5">
+                <span className="text-[21px] font-bold text-slate-900 truncate">{user?.name || 'Your profile'}</span>
+                {isVerified && <BadgeCheck size={20} className="text-orange-500 shrink-0" aria-label="ID verified" />}
+              </span>
+              <span className="mt-1 inline-flex items-center h-6 px-2.5 rounded-full bg-emerald-50 text-emerald-700 text-[12px] font-semibold">{role}</span>
+              <span className="mt-1.5 flex items-center gap-1 text-[13px] text-slate-600">
+                <Star size={14} className="text-amber-400 fill-amber-400" />
+                {user?.totalRatings
+                  ? <><b className="text-slate-900">{Number(user.rating).toFixed(1)}</b> ({user.totalRatings} review{user.totalRatings === 1 ? '' : 's'})</>
+                  : 'No reviews yet'}
+              </span>
+            </span>
+            <ChevronRight size={20} className="text-slate-400 shrink-0" />
+          </button>
+        </div>
+        {!isVerified && (
+          <button type="button" onClick={() => navigate('/kyc')} className="mt-3 w-full flex items-center gap-2 px-3 h-10 rounded-xl bg-white/80 border border-orange-100 text-[13px] text-slate-700">
+            <Shield size={15} className="text-orange-500" /> <span className="flex-1 text-left">Identity: {kycM[0]}</span> <ChevronRight size={16} className="text-slate-400" />
+          </button>
+        )}
+      </section>
+
+      <div className="px-4 space-y-5">
+        {/* Stats */}
+        <section className="grid grid-cols-3 bg-white rounded-2xl shadow-[0_6px_24px_-12px_rgba(234,88,12,0.35)] border border-orange-100/70 py-4">
+          <Stat icon={Briefcase} value={stats.tripsPosted} label="Trips posted" />
+          <Stat icon={Package} value={stats.parcelsSent} label="Parcels sent" border />
+          <Stat icon={IndianRupee} value={rupees(earnings?.total || 0)} label="Earned" onClick={() => setSheet('earnings')} />
+        </section>
+
+        {earnedBadges.length > 0 && (
+          <button type="button" onClick={() => setShowBadges(true)} className="w-full flex items-center gap-3 px-1" aria-label="View your badges">
+            <BadgeRow badges={earnedBadges} max={5} size={26} />
+            <span className="text-[13px] font-semibold text-kb-600">All badges</span>
+          </button>
+        )}
+
+        {activeCount > 0 && (
+          <section aria-label="Active deliveries">
+            <h2 className="mb-2 text-[17px] font-bold text-slate-900">Active deliveries <span className="text-slate-400 font-medium">· {activeCount}</span></h2>
+            <ActiveDeliveries data={active.data} meId={user._id} onChanged={active.reload} />
+          </section>
+        )}
+
+        {/* Earn while you travel */}
+        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-500 via-orange-500 to-amber-500 text-white p-5 shadow-[0_12px_30px_-12px_rgba(234,88,12,0.6)]">
+          <Plane size={86} strokeWidth={1.4} className="absolute -right-2 -top-3 text-white/25 rotate-12" aria-hidden="true" />
+          <Package size={70} strokeWidth={1.4} className="absolute right-6 bottom-2 text-white/30" aria-hidden="true" />
+          <div className="relative max-w-[70%]">
+            <h2 className="text-[19px] font-bold leading-tight">Earn while you travel</h2>
+            <p className="mt-1.5 text-[13px] text-white/90 leading-snug">Carry items for others on your next trip and make extra income.</p>
+            <button type="button" onClick={postTrip} className="mt-4 inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-white text-orange-600 text-[14px] font-bold active:scale-95 transition-transform">
+              Post a trip <ArrowRight size={16} />
             </button>
-            <p className="text-[13px] text-slate-500 mt-1.5 truncate">
-              {[user?.city, memberSince && `Joined ${memberSince}`].filter(Boolean).join(' · ')}
-            </p>
           </div>
-        </div>
-        {user?.bio && <p className="text-[14px] text-slate-600 mt-4 leading-relaxed">{user.bio}</p>}
-        <div className="grid grid-cols-3 mt-5 pt-4 border-t border-slate-100 text-center">
-          <div>
-            <p className="text-[18px] font-semibold text-slate-900">{user?.tripsCompleted || 0}</p>
-            <p className="text-xs text-slate-500">Deliveries</p>
-          </div>
-          <div className="border-x border-slate-100">
-            <p className="text-[18px] font-semibold text-slate-900">{user?.totalRatings ? Number(user.rating).toFixed(1) : '—'}</p>
-            <p className="text-xs text-slate-500">{user?.totalRatings ? `${user.totalRatings} review${user.totalRatings === 1 ? '' : 's'}` : 'No reviews'}</p>
-          </div>
-          <div>
-            <p className="text-[18px] font-semibold text-slate-900">{myTrips.length}</p>
-            <p className="text-xs text-slate-500">Upcoming trips</p>
-          </div>
-        </div>
-        <button type="button" onClick={() => setEditing(true)} className={`${m.btnSecondary} w-full mt-4 h-11`}><Pencil size={15} /> Edit profile</button>
-      </section>
-
-      {activeCount > 0 && (
-        <section aria-label="Active deliveries">
-          <p className="px-1 mb-2 text-[12px] font-semibold uppercase tracking-wider text-slate-500">Active deliveries · {activeCount}</p>
-          <ActiveDeliveries data={active.data} meId={user._id} onChanged={active.reload} />
         </section>
-      )}
 
-      {completion < 100 && (
-        <section className={`${m.card} p-4`}>
-          <div className="flex items-center justify-between">
-            <p className="text-[15px] font-semibold text-slate-900">Complete your profile</p>
-            <span className="text-[13px] font-semibold text-slate-500">{completion}%</span>
+        {/* Quick actions */}
+        <section>
+          <h2 className="mb-3 text-[17px] font-bold text-slate-900">Quick actions</h2>
+          <div className="grid grid-cols-4 gap-2.5">
+            <QuickAction icon={Plane} label="Post trip" tone="from-orange-500 to-orange-600" onClick={postTrip} />
+            <QuickAction icon={Package} label="Send parcel" tone="from-violet-500 to-indigo-600" onClick={() => setEditingParcel('new')} />
+            <QuickAction icon={ListChecks} label="My bookings" tone="from-emerald-500 to-green-600" onClick={() => navigate('/my-parcels')} />
+            <QuickAction icon={Wallet} label="My earnings" tone="from-sky-500 to-blue-600" onClick={() => setSheet('earnings')} />
           </div>
-          <div className="h-1.5 bg-slate-100 rounded-full mt-2.5 overflow-hidden"><div className="h-full bg-kb-500 rounded-full" style={{ width: `${completion}%` }} /></div>
-          <ul className="mt-2 -mx-1">
-            {checklist.filter(c => !c.done).map(c => (
-              <li key={c.label}>
-                <button type="button" onClick={c.action} className="w-full flex items-center gap-3 px-1 h-11 text-left text-[14px] text-slate-700 active:bg-slate-50 rounded-lg">
-                  <span className="w-5 h-5 rounded-full border-2 border-slate-300 shrink-0" />
-                  <span className="flex-1">{c.label}</span>
-                  <ChevronRight size={17} className="text-slate-300" />
-                </button>
-              </li>
-            ))}
-          </ul>
         </section>
-      )}
 
-      <section>
-        <p className="px-1 mb-2 text-[12px] font-semibold uppercase tracking-wider text-slate-500">Your activity</p>
-        <div className={`${m.card} divide-y divide-slate-100 overflow-hidden`}>
-          <ListRow icon={Send} title="My trips" sub={myTrips.length ? `${myTrips.length} upcoming` : 'No upcoming trips'}
+        {completion < 100 && (
+          <section className={`${m.card} p-4`}>
+            <div className="flex items-center justify-between">
+              <p className="text-[15px] font-semibold text-slate-900">Complete your profile</p>
+              <span className="text-[13px] font-semibold text-orange-600">{completion}%</span>
+            </div>
+            <div className="h-1.5 bg-orange-50 rounded-full mt-2.5 overflow-hidden"><div className="h-full bg-orange-500 rounded-full" style={{ width: `${completion}%` }} /></div>
+            <ul className="mt-2 -mx-1">
+              {checklist.filter(c => !c.done).map(c => (
+                <li key={c.label}>
+                  <button type="button" onClick={c.action} className="w-full flex items-center gap-3 px-1 h-11 text-left text-[14px] text-slate-700 active:bg-slate-50 rounded-lg">
+                    <span className="w-5 h-5 rounded-full border-2 border-slate-300 shrink-0" />
+                    <span className="flex-1">{c.label}</span>
+                    <ChevronRight size={17} className="text-slate-300" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <Group title="Your activity">
+          <Row icon={Plane} tone="orange" title="My trips" sub={myTrips.length ? `${myTrips.length} upcoming` : 'Manage your travel plans'}
             onClick={() => navigate('/trips', { state: { tab: 'mine' } })} />
-          <ListRow icon={Package} title="My parcels" sub="Sending, carrying and delivery history" onClick={() => navigate('/my-parcels')} />
-          <ListRow icon={Gift} title="Refer a friend" sub={user?.points > 0 ? `${user.points} reward points` : 'Invite friends and earn points'} onClick={() => navigate('/refer')} />
-          <ListRow icon={Wallet} title="Earnings"
-            sub={earnings?.deliveries ? `${rupees(earnings.total)} from ${earnings.deliveries} ${earnings.deliveries === 1 ? 'delivery' : 'deliveries'}` : 'From parcels you carry'}
-            onClick={() => setSheet('earnings')} />
-        </div>
-      </section>
+          <Row icon={Package} tone="orange" title="My parcels" sub="Track and manage parcels" onClick={() => navigate('/my-parcels')} />
+          <Row icon={Star} tone="amber" title="Reviews" sub={user?.totalRatings ? `${user.totalRatings} rating${user.totalRatings === 1 ? '' : 's'} from people you helped` : 'Your ratings and feedback'} onClick={() => setSheet('reviews')} />
+          <Row icon={Gift} tone="rose" title="Refer a friend" sub={user?.points > 0 ? `${user.points} reward points` : 'Invite friends and earn points'} onClick={() => navigate('/refer')} />
+        </Group>
 
-      <section>
-        <p className="px-1 mb-2 text-[12px] font-semibold uppercase tracking-wider text-slate-500">Notifications</p>
-        <div className={`${m.card} divide-y divide-slate-100 overflow-hidden`}>
-          <ListRow icon={Bell} title="Notification settings" sub="Choose what you get notified about" onClick={() => setSheet('notifications')} />
-          <ListRow icon={BellRing} title="Route alerts" sub="Routes you follow for new trips and parcels" onClick={() => setSheet('alerts')} />
-        </div>
-      </section>
-
-      <section>
-        <p className="px-1 mb-2 text-[12px] font-semibold uppercase tracking-wider text-slate-500">Account</p>
-        <div className={`${m.card} divide-y divide-slate-100 overflow-hidden`}>
-          <ListRow icon={Pencil} title="Personal information" sub="Name, hometown and bio" onClick={() => setEditing(true)} />
-          <ListRow icon={Phone} title="Phone number"
+        <Group title="Account and settings">
+          <Row icon={UserRound} tone="indigo" title="Personal information" sub="Update your name, hometown and bio" onClick={() => setEditing(true)} />
+          <Row icon={Phone} tone="sky" title="Phone number"
             sub={hasRealPhone ? `${formatPhone(user.phone)}${user?.isPhoneVerified ? ' · Verified' : ' · Not verified'}` : 'Not added'}
             onClick={() => setShowPhoneVerify(true)} />
-          <ListRow icon={Shield} title="Identity verification" sub={kycM[2]} onClick={() => navigate('/kyc')} />
-          <ListRow icon={Camera} title="Profile photo" sub={hasPhoto ? 'Photo added' : 'No photo yet'} onClick={() => photoRef.current?.click()} />
-        </div>
-      </section>
+          <Row icon={Shield} tone="emerald" title="Identity verification" sub={kycM[2]} onClick={() => navigate('/kyc')} />
+          <Row icon={Bell} tone="amber" title="Notifications" sub="Choose what you get notified about" onClick={() => setSheet('notifications')} />
+          <Row icon={BellRing} tone="orange" title="Route alerts" sub="Routes you follow for new trips and parcels" onClick={() => setSheet('alerts')} />
+          {user?.role === 'admin' && <Row icon={Settings} tone="slate" title="Admin panel" sub="Monitor and manage Kabutar" onClick={() => navigate('/admin')} />}
+        </Group>
 
-      {user?.role === 'admin' && (
-        <section className={`${m.card} overflow-hidden`}>
-          <ListRow icon={Shield} title="Admin panel" sub="Monitor and manage Kabutar" onClick={() => navigate('/admin')} />
-        </section>
-      )}
+        {(user?.frequentRoute?.from || user?.frequentRoute?.to) && (
+          <section className={`${m.card} p-4`}>
+            <p className="text-[13px] text-slate-500">Frequent route</p>
+            <p className="text-[15px] font-semibold text-slate-900 mt-0.5">{user.frequentRoute.from} → {user.frequentRoute.to}</p>
+            <p className="text-[13px] text-slate-500 mt-1">You get alerts for trips and parcels on this route.</p>
+          </section>
+        )}
 
-      {(user?.frequentRoute?.from || user?.frequentRoute?.to) && (
-        <section className={`${m.card} p-4`}>
-          <p className="text-[13px] text-slate-500">Frequent route</p>
-          <p className="text-[15px] font-semibold text-slate-900 mt-0.5">{user.frequentRoute.from} → {user.frequentRoute.to}</p>
-          <p className="text-[13px] text-slate-500 mt-1">You get alerts for trips and parcels on this route.</p>
-        </section>
-      )}
-
-      <section>
-        <p className="px-1 mb-2 text-[12px] font-semibold uppercase tracking-wider text-slate-500">Privacy</p>
-        <BlockedUsersList desktop />
-      </section>
-
-      <section>
-        <p className="px-1 mb-2 text-[12px] font-semibold uppercase tracking-wider text-slate-500">Help and legal</p>
-        <div className={`${m.card} divide-y divide-slate-100 overflow-hidden`}>
-          <ListRow icon={HelpCircle} title="Help and support" sub="kabutar.support@gmail.com"
+        <Group title="Help and legal">
+          <Row icon={Headphones} tone="emerald" title="Help and support" sub="kabutar.support@gmail.com"
             onClick={() => window.open('mailto:kabutar.support@gmail.com?subject=Kabutar Support', '_blank')} />
-          <ListRow icon={FileText} title="Terms and conditions" onClick={() => setLegalModal('terms')} />
-          <ListRow icon={Lock} title="Privacy policy" onClick={() => setLegalModal('privacy')} />
-        </div>
-      </section>
+          <Row icon={FileText} tone="slate" title="Terms and conditions" onClick={() => setLegalModal('terms')} />
+          <Row icon={Lock} tone="slate" title="Privacy policy" onClick={() => setLegalModal('privacy')} />
+        </Group>
 
-      <section className={`${m.card} divide-y divide-slate-100 overflow-hidden`}>
-        <ListRow icon={LogOut} title="Log out" onClick={handleLogout} right={<span />} />
-        <ListRow icon={Trash2} title="Delete account" danger onClick={() => setShowDeleteModal(true)} right={<span />} />
-      </section>
+        <section>
+          <h2 className="mb-2 text-[17px] font-bold text-slate-900">Privacy</h2>
+          <BlockedUsersList desktop />
+        </section>
+
+        <section className={`${m.card} divide-y divide-slate-100 overflow-hidden`}>
+          <ListRow icon={LogOut} title="Log out" onClick={handleLogout} right={<span />} />
+          <ListRow icon={Trash2} title="Delete account" danger onClick={() => setShowDeleteModal(true)} right={<span />} />
+        </section>
+      </div>
 
       {sheet && (
-        <Sheet title={{ earnings: 'Earnings', alerts: 'Route alerts', notifications: 'Notifications' }[sheet]} onClose={() => setSheet(null)}>
+        <Sheet title={{ earnings: 'Earnings', alerts: 'Route alerts', notifications: 'Notifications', reviews: 'Reviews' }[sheet]} onClose={() => setSheet(null)}>
           <div className={`${m.card} overflow-hidden -mx-0`}>
             {sheet === 'earnings' && (earnings ? <EarningsPanel data={earnings} /> : <p className="px-5 py-4 text-[13px] text-slate-500">Loading…</p>)}
             {sheet === 'alerts' && <RouteAlertsList />}
             {sheet === 'notifications' && <NotificationPrefsList />}
+            {sheet === 'reviews' && <MyReviews userId={user._id} />}
           </div>
         </Sheet>
       )}
       {editSheet}
       {modals}
     </div>
+  );
+}
+
+// ── Mobile profile pieces ─────────────────────────────────────────────────────
+const TONES = {
+  orange: 'bg-orange-50 text-orange-600', amber: 'bg-amber-50 text-amber-500', rose: 'bg-rose-50 text-rose-500',
+  indigo: 'bg-indigo-50 text-indigo-600', sky: 'bg-sky-50 text-sky-600', emerald: 'bg-emerald-50 text-emerald-600',
+  slate: 'bg-slate-100 text-slate-600',
+};
+
+function Stat({ icon, value, label, border = false, onClick }) {
+  const Icon = icon;
+  const Tag = onClick ? 'button' : 'div';
+  return (
+    <Tag type={onClick ? 'button' : undefined} onClick={onClick} className={`flex flex-col items-center text-center px-1 ${border ? 'border-x border-orange-100' : ''}`}>
+      <Icon size={22} className="text-orange-500" strokeWidth={1.8} />
+      <span className="mt-1.5 text-[20px] font-bold text-slate-900 leading-none truncate max-w-full">{value}</span>
+      <span className="mt-1 text-[12px] text-slate-500">{label}</span>
+    </Tag>
+  );
+}
+
+function QuickAction({ icon, label, tone, onClick }) {
+  const Icon = icon;
+  return (
+    <button type="button" onClick={onClick} className="flex flex-col items-center gap-2 py-3 rounded-2xl bg-white border border-slate-100 shadow-sm active:scale-95 transition-transform">
+      <span className={`w-11 h-11 rounded-xl bg-gradient-to-br ${tone} text-white flex items-center justify-center shadow-sm`}><Icon size={20} /></span>
+      <span className="text-[12px] font-medium text-slate-700 leading-tight text-center">{label}</span>
+    </button>
+  );
+}
+
+function Group({ title, children }) {
+  return (
+    <section>
+      <h2 className="mb-2 text-[17px] font-bold text-slate-900">{title}</h2>
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm divide-y divide-slate-100 overflow-hidden">{children}</div>
+    </section>
+  );
+}
+
+function Row({ icon, tone = 'slate', title, sub, onClick }) {
+  const Icon = icon;
+  return (
+    <button type="button" onClick={onClick} className="w-full flex items-center gap-3.5 px-4 min-h-[62px] py-3 text-left active:bg-slate-50">
+      <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${TONES[tone]}`}><Icon size={19} /></span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-[15px] font-semibold text-slate-900">{title}</span>
+        {sub && <span className="block text-[13px] text-slate-500 mt-0.5 truncate">{sub}</span>}
+      </span>
+      <ChevronRight size={18} className="text-slate-300 shrink-0" />
+    </button>
+  );
+}
+
+function MyReviews({ userId }) {
+  const [reviews, setReviews] = useState(null);
+  useEffect(() => {
+    api.get(`/users/${userId}`).then(r => setReviews(r.data.user?.reviews || [])).catch(() => setReviews([]));
+  }, [userId]);
+  if (!reviews) return <p className="px-5 py-4 text-[13px] text-slate-500">Loading…</p>;
+  if (!reviews.length) return <p className="px-5 py-4 text-[13px] text-slate-500">No written reviews yet. They appear here after people rate a delivery with you.</p>;
+  return (
+    <ul className="divide-y divide-slate-100">
+      {reviews.map((r, i) => (
+        <li key={r._id || i} className="px-4 py-3.5">
+          <div className="flex items-center gap-2.5">
+            <Avatar user={r.from} size={30} />
+            <span className="flex-1 text-[14px] font-semibold text-slate-900 truncate">{r.from?.name || 'Kabutar user'}</span>
+            <span className="flex items-center gap-0.5 text-[13px] font-semibold text-slate-700"><Star size={13} className="text-amber-400 fill-amber-400" />{r.rating}</span>
+          </div>
+          <p className="mt-1.5 text-[14px] text-slate-600 leading-relaxed">{r.comment}</p>
+        </li>
+      ))}
+    </ul>
   );
 }
 
