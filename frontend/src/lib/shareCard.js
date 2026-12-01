@@ -109,7 +109,8 @@ async function baseCard({ eyebrow, from, to, chips, person, cta, link }) {
   ctx.fillStyle = ORANGE; ctx.font = '700 40px Sora, Inter, sans-serif';
   ctx.fillText(link, 124, 1792);
 
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  // JPEG keeps the file small (~200 KB instead of ~1.1 MB PNG) so WhatsApp and the native share sheet take it quickly
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
 }
 
 const personLine = (u) => [u?.kycStatus === 'verified' && 'ID verified', workLabel(u?.work), u?.totalRatings ? `${Number(u.rating).toFixed(1)} stars` : ''].filter(Boolean).join(' · ') || 'On Kabutar';
@@ -161,22 +162,37 @@ const blobToBase64 = (blob) => new Promise((resolve, reject) => {
 
 // Share the image with text and link: native share sheet in the app, Web Share on phones,
 // download plus WhatsApp text on desktop. Returns 'shared' | 'downloaded' | 'cancelled'.
+const isCancel = (e) => /cancel|abort|dismiss/i.test(String(e?.message || e?.name || e));
+
 export async function shareImage({ blob, text, url, title }) {
+  const message = `${text} ${url}`;
   const { Capacitor } = await import('@capacitor/core');
   if (Capacitor.isNativePlatform()) {
     const [{ Filesystem, Directory }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')]);
-    const file = await Filesystem.writeFile({ path: `kabutar-share-${Date.now()}.png`, data: await blobToBase64(blob), directory: Directory.Cache });
-    try { await Share.share({ title, text: `${text} ${url}`, files: [file.uri], dialogTitle: 'Share on WhatsApp or Instagram' }); return 'shared'; }
-    catch { return 'cancelled'; }
+    try {
+      const file = await Filesystem.writeFile({ path: `kabutar-share-${Date.now()}.jpg`, data: await blobToBase64(blob), directory: Directory.Cache });
+      await Share.share({ title, text: message, files: [file.uri], dialogTitle: 'Share on WhatsApp or Instagram' });
+      return 'shared';
+    } catch (e) {
+      if (isCancel(e)) return 'cancelled';
+      console.warn('[share] image share failed, sharing text only:', e?.message || e);
+      // Image share failed (file or provider problem): still share the text and link
+      try { await Share.share({ title, text, url, dialogTitle: 'Share on WhatsApp' }); return 'shared'; }
+      catch (e2) { if (isCancel(e2)) return 'cancelled'; throw e2; }
+    }
   }
-  const fileObj = new File([blob], 'kabutar.png', { type: 'image/png' });
+  const fileObj = new File([blob], 'kabutar.jpg', { type: blob.type || 'image/jpeg' });
   if (navigator.canShare?.({ files: [fileObj] })) {
-    try { await navigator.share({ files: [fileObj], title, text: `${text} ${url}` }); return 'shared'; }
-    catch { return 'cancelled'; }
+    try { await navigator.share({ files: [fileObj], title, text: message }); return 'shared'; }
+    catch (e) {
+      if (isCancel(e)) return 'cancelled';
+      try { await navigator.share({ title, text: message }); return 'shared'; } catch (e2) { if (isCancel(e2)) return 'cancelled'; }
+    }
   }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'kabutar-share.png'; a.click();
+  a.href = URL.createObjectURL(blob); a.download = 'kabutar-share.jpg';
+  document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank', 'noopener');
+  window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
   return 'downloaded';
 }

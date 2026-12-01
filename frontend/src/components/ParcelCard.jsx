@@ -210,7 +210,7 @@ export default function ParcelCard({ parcel, showDelete, onDelete, onFindMatch, 
           </div>
         )}
 
-        {isOwn && (onEdit || showDelete || onFindMatch) && (
+        {isOwn && (onEdit || showDelete || onFindMatch || parcel.status === 'open') && (
           <div className="flex gap-2 mt-2.5 pt-2.5 border-t border-slate-100">
             {onFindMatch && parcel.status === 'open' && (
               <button type="button" onClick={() => authGate(() => onFindMatch())} className={`${sBtn} flex-[2] bg-kb-500 active:bg-kb-600 text-white`}><Zap size={14} /> Find travellers</button>
