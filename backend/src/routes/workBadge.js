@@ -55,7 +55,7 @@ router.post('/send', protect, async (req, res) => {
     });
     res.json({ sent: true, org: org.org, kind: org.kind, expiresAt: user.workPending.expiresAt });
   } catch (err) {
-    console.error('[work-badge] send failed:', err.message);
+    console.error("[work-badge] send failed:", err.message);
     res.status(err.status || 500).json({ message: err.status === 503 ? err.message : 'Could not send the code. Check the address and try again.' });
   }
 });
