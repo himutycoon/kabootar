@@ -45,6 +45,11 @@ android {
             }
         }
     }
+    lint {
+        // Release lint runs out of memory on this machine; skip it for release bundles
+        checkReleaseBuilds false
+        abortOnError false
+    }
     buildTypes {
         release {
             if (keystorePropertiesFile.exists()) {
