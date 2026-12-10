@@ -12,6 +12,15 @@ const { MAX_DATES, normalizeDates } = require('../utils/tripDates');
 const { notifyRouteAlerts } = require('../utils/routeAlerts');
 
 // GET /api/trips/stats — live counts for the home hero (cached: public and hit on every page load)
+// GET /api/trips/train/:number — train name for a number (shown while posting a trip)
+router.get('/train/:number', (req, res) => {
+  const { lookupTrain, normalizeTrainNumber } = require('../utils/trains');
+  if (!normalizeTrainNumber(req.params.number)) return res.status(400).json({ message: 'Enter a 5-digit train number' });
+  const train = lookupTrain(req.params.number);
+  if (!train) return res.status(404).json({ message: 'Train not in our list', found: false });
+  res.json({ found: true, train });
+});
+
 router.get('/stats', async (req, res) => {
   try {
     res.json(await cached('trips:stats', 60 * 1000, async () => {
@@ -138,7 +147,7 @@ router.post('/', protect, async (req, res) => {
       return res.status(429).json({ message: 'You already have 3 upcoming trips. Complete or delete one before posting another.' });
     }
 
-    const { fromCity, toCity, transportMode, availableWeight, pricePerKg, notes, pickupStation, dropStation, departureTime, arrivalTime, pnrNumber, flightNumber, trainNumber } = req.body;
+    const { fromCity, toCity, transportMode, availableWeight, pricePerKg, notes, pickupStation, dropStation, departureTime, arrivalTime, pnrNumber, flightNumber, trainNumber, trainName } = req.body;
 
     // Accept either a `dates` array (specific dates / generated from a recurring
     // pattern client-side) or a legacy single `date` string for older app builds.
@@ -157,6 +166,13 @@ router.post('/', protect, async (req, res) => {
 
     await assertRouteAllowed(fromCity, toCity);
 
+    // Train trips must say which train, so senders know who they are dealing with
+    let train = { trainNumber: '', trainName: '' };
+    if (transportMode === 'train') {
+      train = require('../utils/trains').resolveTrain({ trainNumber, trainName });
+      if (train.error) return res.status(400).json({ message: train.error, unknownTrain: !!train.unknownTrain });
+    }
+
     const trip = await Trip.create({
       userId: req.user._id,
       fromCity,
@@ -172,7 +188,8 @@ router.post('/', protect, async (req, res) => {
       arrivalTime:    arrivalTime    || '',
       pnrNumber:    (pnrNumber    || '').replace(/\s/g, '').toUpperCase(),
       flightNumber: (flightNumber || '').replace(/\s/g, '').toUpperCase(),
-      trainNumber:  (trainNumber  || '').replace(/\s/g, '').toUpperCase(),
+      trainNumber:  train.trainNumber,
+      trainName:    train.trainName,
     });
 
     await trip.populate('userId', 'name profileImage maskedPhone rating kycStatus tripsCompleted city work.org work.kind');
@@ -240,6 +257,21 @@ router.patch('/:id', protect, async (req, res) => {
 
     if (body.fromCity || body.toCity) {
       await assertRouteAllowed(body.fromCity || trip.fromCity, body.toCity || trip.toCity);
+    }
+
+    // Train details: required for a train trip; cleared if the trip is no longer by train
+    const mode = body.transportMode || trip.transportMode;
+    if (mode === 'train' && (body.transportMode !== undefined || body.trainNumber !== undefined || req.body.trainName !== undefined)) {
+      const t = require('../utils/trains').resolveTrain({
+        trainNumber: body.trainNumber !== undefined ? body.trainNumber : trip.trainNumber,
+        trainName: req.body.trainName !== undefined ? req.body.trainName : trip.trainName,
+      });
+      if (t.error) return res.status(400).json({ message: t.error, unknownTrain: !!t.unknownTrain });
+      body.trainNumber = t.trainNumber;
+      body.trainName = t.trainName;
+    } else if (mode !== 'train') {
+      body.trainNumber = '';
+      body.trainName = '';
     }
 
     Object.assign(trip, body);

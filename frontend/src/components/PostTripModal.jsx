@@ -1,4 +1,4 @@
-import { createElement, useState , lazy, Suspense } from 'react';
+import { createElement, useState, useEffect, lazy, Suspense } from 'react';
 import api from '../lib/api';
 import toast from 'react-hot-toast';
 import { X, Plus, ArrowLeft, TrainFront, Plane, Bus, Car, CheckCircle2, Clock , Share2 } from 'lucide-react';
@@ -81,12 +81,25 @@ export default function PostTripModal({ onClose, onSuccess, initialData = null, 
     pnrNumber:    initialData?.pnrNumber    || '',
     flightNumber: initialData?.flightNumber || '',
     trainNumber:  initialData?.trainNumber  || '',
+    trainName:    initialData?.trainName    || '',
   });
   const [errors, setErrors]   = useState({});
   const [loading, setLoading] = useState(false);
   const [step, setStep]       = useState(0);
   const [showShare, setShowShare] = useState(false);
   const [posted, setPosted]   = useState(null); // trip returned by the API after a new post
+  // Train looked up from its number: { status: 'idle'|'loading'|'found'|'missing', train }
+  const [trainInfo, setTrainInfo] = useState({ status: 'idle', train: null });
+
+  useEffect(() => {
+    if (form.transportMode !== 'train' || form.trainNumber.length !== 5) { setTrainInfo({ status: 'idle', train: null }); return undefined; }
+    let alive = true;
+    setTrainInfo({ status: 'loading', train: null });
+    api.get(`/trips/train/${form.trainNumber}`)
+      .then(({ data }) => { if (alive) setTrainInfo({ status: 'found', train: data.train }); })
+      .catch(() => { if (alive) setTrainInfo({ status: 'missing', train: null }); });
+    return () => { alive = false; };
+  }, [form.transportMode, form.trainNumber]);
 
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setErrors(e => ({ ...e, [k]: undefined })); };
 
@@ -135,8 +148,10 @@ export default function PostTripModal({ onClose, onSuccess, initialData = null, 
   const validateWhen = () => {
     const dates = resolveDates();
     const err = dates.length ? undefined : (dateMode === 'recurring' ? 'Pick at least one day of the week' : 'Choose your travel date');
-    setErrors(er => ({ ...er, dates: err }));
-    return !err;
+    // Train trips: the train number is required (and the name, if we can't find the number)
+    const trainErr = form.transportMode === 'train' && form.trainNumber.length !== 5 ? 'Enter your 5-digit train number' : undefined;
+    setErrors(er => ({ ...er, dates: err, trainNumber: trainErr }));
+    return !err && !trainErr;
   };
 
   const validatePrice = () => {
@@ -153,6 +168,7 @@ export default function PostTripModal({ onClose, onSuccess, initialData = null, 
 
   const submit = async () => {
     const ok = [validateRoute(), validateWhen(), validatePrice()].every(Boolean);
+    if (!ok && form.transportMode === 'train' && form.trainNumber.length !== 5) setStep(1);
     if (!ok) return;
     setLoading(true);
     try {
@@ -169,7 +185,8 @@ export default function PostTripModal({ onClose, onSuccess, initialData = null, 
         arrivalTime:     form.arrivalTime,
         pnrNumber:    form.pnrNumber.replace(/\s/g,'').toUpperCase(),
         flightNumber: form.flightNumber.replace(/\s/g,'').toUpperCase(),
-        trainNumber:  form.trainNumber.replace(/\s/g,'').toUpperCase(),
+        trainNumber:  form.transportMode === 'train' ? form.trainNumber : '',
+        trainName:    form.transportMode === 'train' && trainInfo.status !== 'found' ? form.trainName.trim() : '',
       };
       const { data } = isEdit
         ? await api.patch(`/trips/${tripId}`, payload)
@@ -345,11 +362,29 @@ export default function PostTripModal({ onClose, onSuccess, initialData = null, 
                   <input className={`${m.input} font-mono tracking-wider`} placeholder="10 digits" maxLength={10} inputMode="numeric"
                     value={form.pnrNumber} onChange={e => set('pnrNumber', e.target.value.replace(/\D/g, '').slice(0, 10))} />
                 </Field>
-                <Field label="Train no. (optional)">
-                  <input className={`${m.input} font-mono`} placeholder="e.g. 12301" maxLength={6} inputMode="numeric"
-                    value={form.trainNumber} onChange={e => set('trainNumber', e.target.value.replace(/\D/g, '').slice(0, 6))} />
+                <Field label="Train number" error={errors.trainNumber}>
+                  <input className={`${m.input} font-mono`} placeholder="e.g. 12301" maxLength={5} inputMode="numeric" aria-required="true"
+                    value={form.trainNumber} onChange={e => { set('trainNumber', e.target.value.replace(/\D/g, '').slice(0, 5)); setErrors(er => ({ ...er, trainNumber: undefined })); }} />
                 </Field>
               </div>
+            )}
+            {form.transportMode === 'train' && trainInfo.status === 'loading' && (
+              <p className="text-[13px] text-slate-500 -mt-1">Finding your train…</p>
+            )}
+            {form.transportMode === 'train' && trainInfo.status === 'found' && (
+              <div className="flex items-start gap-2.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5 -mt-1">
+                <TrainFront size={18} className="text-emerald-700 mt-0.5 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[14px] font-semibold text-emerald-900">{trainInfo.train.number} · {trainInfo.train.name}</p>
+                  {trainInfo.train.fromName && <p className="text-[12.5px] text-emerald-800">{trainInfo.train.fromName} → {trainInfo.train.toName} · senders will see this</p>}
+                </div>
+              </div>
+            )}
+            {form.transportMode === 'train' && trainInfo.status === 'missing' && (
+              <Field label="Train name (recommended)" hint="We couldn't find this number in our list. Add the name from your ticket so senders know your train.">
+                <input className={m.input} placeholder="e.g. Vande Bharat Express" maxLength={80}
+                  value={form.trainName} onChange={e => set('trainName', e.target.value)} />
+              </Field>
             )}
             {form.transportMode === 'flight' && (
               <Field label="Flight number (optional)" hint="Helps senders trust your trip">
@@ -404,7 +439,7 @@ export default function PostTripModal({ onClose, onSuccess, initialData = null, 
               <ReviewRow label="Travel" onEdit={() => setStep(1)}
                 value={modeLabel}
                 sub={[form.departureTime && `Departs ${fmtTime(form.departureTime)}`, form.arrivalTime && `Arrives ${fmtTime(form.arrivalTime)}`,
-                  form.pnrNumber && 'PNR added', form.trainNumber && `Train ${form.trainNumber}`, form.flightNumber && `Flight ${form.flightNumber}`]
+                  form.pnrNumber && 'PNR added', form.transportMode === 'train' && form.trainNumber && `Train ${form.trainNumber}${trainInfo.train?.name || form.trainName ? ` · ${trainInfo.train?.name || form.trainName}` : ''}`, form.flightNumber && `Flight ${form.flightNumber}`]
                   .filter(Boolean).join(' · ') || undefined} />
               <ReviewRow label="Space & price" onEdit={() => setStep(2)}
                 value={`${form.availableWeight} kg at ₹${form.pricePerKg}/kg`} sub={form.notes || undefined} />

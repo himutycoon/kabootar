@@ -136,7 +136,7 @@ export default function TripDetailModal({ trip, onClose }) {
               )}
               {trip.trainNumber && (
                 <div className="flex items-center justify-between gap-3">
-                  <div><p className="text-xs text-slate-500">Train</p><p className="text-[15px] font-semibold text-slate-900 font-mono">{trip.trainNumber}</p></div>
+                  <div className="min-w-0"><p className="text-xs text-slate-500">Train</p><p className="text-[15px] font-semibold text-slate-900"><span className="font-mono">{trip.trainNumber}</span>{trip.trainName ? ` · ${trip.trainName}` : ''}</p></div>
                   <a href={`https://www.indiarailinfo.com/train/${trip.trainNumber}`} target="_blank" rel="noopener noreferrer"
                     className={`${m.btnSmall} border border-sky-200 bg-white text-sky-700`}>Train info <ExternalLink size={13} /></a>
                 </div>

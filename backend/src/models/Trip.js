@@ -36,6 +36,7 @@ const tripSchema = new mongoose.Schema(
     pnrNumber:    { type: String, default: '', trim: true },   // train PNR (10 digits)
     flightNumber: { type: String, default: '', trim: true },   // flight e.g. "AI302"
     trainNumber:  { type: String, default: '', trim: true },   // train number e.g. "12301"
+    trainName:    { type: String, default: '', trim: true },   // e.g. "Howrah-New Delhi Rajdhani Express"
   },
   { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );

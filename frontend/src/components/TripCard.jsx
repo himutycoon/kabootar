@@ -18,9 +18,24 @@ const TRANSPORT_LABELS = { train: 'Train', flight: 'Flight', bus: 'Bus', car: 'C
 
 // Shown when the traveller shared a PNR, train or flight number (senders can check it themselves)
 function TicketBadge({ trip, size = 'md' }) {
-  if (!(trip.pnrNumber || trip.trainNumber || trip.flightNumber)) return null;
+  // The train itself is shown on its own line (TrainLine); here only flag a shared PNR
+  const label = trip.trainNumber ? (trip.pnrNumber ? 'PNR shared' : '')
+    : trip.flightNumber && !trip.pnrNumber ? trip.flightNumber
+    : (trip.pnrNumber || trip.flightNumber) ? 'Ticket details shared' : '';
+  if (!label) return null;
   const cls = size === 'sm' ? 'px-1.5 py-0.5 rounded-md text-[11px]' : 'px-2 py-1 rounded-lg text-[12px]';
-  return <span className={`font-semibold text-sky-700 bg-sky-50 shrink-0 ${cls}`}>{trip.flightNumber && !trip.pnrNumber && !trip.trainNumber ? trip.flightNumber : 'Ticket details shared'}</span>;
+  return <span className={`font-semibold text-sky-700 bg-sky-50 shrink-0 ${cls}`}>{label}</span>;
+}
+
+// Which train the traveller is on, e.g. "12301 · Howrah-New Delhi Rajdhani Express"
+function TrainLine({ trip, className = '' }) {
+  if (trip.transportMode !== 'train' || !trip.trainNumber) return null;
+  return (
+    <div className={`flex items-center gap-1.5 min-w-0 text-[12.5px] text-slate-700 ${className}`}>
+      <Train size={13} className="shrink-0 text-kb-600" />
+      <span className="truncate"><span className="font-semibold font-mono">{trip.trainNumber}</span>{trip.trainName ? ` · ${trip.trainName}` : ''}</span>
+    </div>
+  );
 }
 
 const fmtTime = (t) => {
@@ -159,6 +174,7 @@ export default function TripCard({ trip, showDelete, onDelete, onEdit, onMarkFul
                 {dep ? ` · Departs ${dep}` : ''}{arr ? ` · Arrives ${arr}` : ''}{duration ? ` (${duration})` : ''}
               </span>
             </div>
+            <TrainLine trip={trip} className="mt-1" />
             {(trip.pickupStation || trip.pnrNumber || trip.trainNumber || trip.flightNumber) && (
               <div className="flex items-center gap-2 text-xs text-slate-400 mt-1 min-w-0">
                 {trip.pickupStation && <span className="truncate flex items-center gap-1"><MapPin size={11} className="shrink-0" />{trip.pickupStation}</span>}
@@ -243,6 +259,7 @@ export default function TripCard({ trip, showDelete, onDelete, onEdit, onMarkFul
             <p className="text-[11.5px] text-slate-500">Space for {trip.availableWeight} kg</p>
           </div>
         </div>
+        <TrainLine trip={trip} className="mt-1.5 pl-12" />
         {(trip.pickupStation || trip.pnrNumber || trip.trainNumber || trip.flightNumber) && (
           <div className="flex items-center gap-2 mt-1.5 pl-12 min-w-0">
             {trip.pickupStation && <span className="flex items-center gap-1 text-[12px] text-slate-500 min-w-0"><MapPin size={12} className="shrink-0" /><span className="truncate">{trip.pickupStation}</span></span>}
