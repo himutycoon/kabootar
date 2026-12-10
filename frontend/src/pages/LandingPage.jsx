@@ -1,7 +1,7 @@
 import { createElement, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion as Motion } from 'framer-motion';
-import { ArrowRight, Download, Menu, X, Search, Send, MessageSquare, IdCard, Star, KeyRound, Mail, ChevronDown } from 'lucide-react';
+import { ArrowRight, Download, Menu, X, Search, Send, MessageSquare, IdCard, Star, KeyRound, Mail, ChevronDown, Check } from 'lucide-react';
 import { BrandLogo, PlayStoreBadge } from '../components/desktop/BrandLogo';
 import { PLAY_STORE_URL, SUPPORT_EMAIL } from '../lib/links';
 import HeroScene from '../components/landing/HeroScene';
@@ -13,6 +13,7 @@ import { SenderSection, TravellerSection } from '../components/landing/Audience'
 import AppShowcase from '../components/landing/AppShowcase';
 import Reveal from '../components/landing/Reveal';
 import SectionIntro from '../components/landing/SectionIntro';
+import CityInput from '../components/CityInput';
 import { startSmoothScroll, scrollToSection } from '../components/landing/smooth';
 
 const NAV = [
@@ -20,6 +21,7 @@ const NAV = [
   ['safety',     'Safety'],
   ['senders',    'For senders'],
   ['travellers', 'For travellers'],
+  ['partners',   'Become a partner'],
   ['help',       'Help'],
 ];
 
@@ -53,7 +55,20 @@ export default function LandingPage() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  // Hidden on iPhone/iPad (no Play Store there) and after the visitor closes it this session
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const [showAppBar, setShowAppBar] = useState(() => !isIOS && sessionStorage.getItem('kb_app_bar_closed') !== '1');
+  const dismissAppBar = () => { sessionStorage.setItem('kb_app_bar_closed', '1'); setShowAppBar(false); };
+  const [from, setFrom] = useState('');
+  const [to, setTo]     = useState('');
   const findTraveller = () => navigate('/trips');
+  const searchRoute = (e) => {
+    e.preventDefault();
+    const q = new URLSearchParams();
+    if (from) q.set('from', from);
+    if (to) q.set('to', to);
+    navigate(`/trips${q.toString() ? `?${q}` : ''}`, { state: { from, to } });
+  };
   const imTravelling  = () => navigate('/app', { state: { intent: 'trip' } });
   const openWeb       = () => navigate('/app');
   const go = (id) => (e) => { e?.preventDefault(); setMenuOpen(false); scrollToSection(id); };
@@ -65,6 +80,26 @@ export default function LandingPage() {
 
       {/* ── Header ── */}
       <header className={`sticky top-0 z-50 backdrop-blur-md border-b transition-all duration-300 ${scrolled ? 'bg-white/85 border-slate-200 shadow-[0_6px_24px_-16px_rgba(15,23,42,0.25)]' : 'bg-white/60 border-transparent'}`}>
+        {/* Phones: the Play Store download is the first thing visitors see */}
+        {showAppBar && (
+          <div className="lg:hidden bg-[#0F1B33] text-white">
+            <div className="px-3 py-2 flex items-center gap-3">
+              <img src="/brand/logo-64.png" alt="" width="36" height="36" className="w-9 h-9 rounded-lg bg-white shrink-0" />
+              <div className="min-w-0 flex-1 leading-tight">
+                <p className="text-[14px] font-semibold truncate">Kabutar app</p>
+                <p className="text-[12px] text-slate-300 truncate">Free on Google Play · faster, with alerts</p>
+              </div>
+              <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer"
+                className="h-9 px-4 rounded-lg bg-kb-500 hover:bg-kb-600 text-white text-[13px] font-semibold flex items-center gap-1.5 shrink-0 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-200">
+                <Download size={15} /> Install
+              </a>
+              <button type="button" onClick={dismissAppBar} aria-label="Close"
+                className="w-8 h-8 -mr-1 rounded-lg flex items-center justify-center text-slate-400 hover:text-white shrink-0">
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+        )}
         <div className={`max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-6 transition-all duration-300 ${scrolled ? 'h-14' : 'h-16'}`}>
           <BrandLogo to="/" />
           <nav className="hidden lg:flex items-center gap-0.5 mx-auto" aria-label="Main">
@@ -82,8 +117,12 @@ export default function LandingPage() {
               Open web app
             </button>
           </div>
+          {!isIOS && <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer"
+            className="lg:hidden ml-auto h-9 px-3 rounded-lg border border-kb-500 text-kb-600 text-[13px] font-semibold flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-100">
+            <Download size={15} /> Get app
+          </a>}
           <button type="button" onClick={() => setMenuOpen(v => !v)} aria-expanded={menuOpen} aria-controls="mobile-menu" aria-label="Menu"
-            className="lg:hidden ml-auto w-10 h-10 rounded-lg flex items-center justify-center text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-100">
+            className={`lg:hidden ${isIOS ? 'ml-auto' : ''} w-10 h-10 rounded-lg flex items-center justify-center text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-100`}>
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
@@ -114,19 +153,50 @@ export default function LandingPage() {
         <section className="relative max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 lg:pt-16 pb-16 lg:pb-24 grid lg:grid-cols-[1.05fr_1fr] gap-10 lg:gap-14 items-center">
           <Reveal>
             <span className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-700 bg-white border border-slate-200 rounded-full pl-2.5 pr-3.5 py-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-kb-500" /> Connecting travellers and senders across India
+              <span className="w-1.5 h-1.5 rounded-full bg-kb-500" /> Every journey can carry a little more
             </span>
-            <h1 className="mt-6 text-[36px] sm:text-5xl lg:text-[48px] font-semibold tracking-[-0.035em] leading-[1.06] text-[#0F1B33]">
-              Every journey can carry a little more.{' '}
-              <span className="text-kb-500">Every parcel can travel smarter.</span>
+            <a href="#partners" onClick={go('partners')}
+              className="ml-2 inline-flex items-center gap-1 text-[13px] font-semibold text-kb-600 hover:text-kb-700 align-middle">
+              Travel often? Earn with us <ArrowRight size={13} />
+            </a>
+            {/* Ad visitors decide in seconds: say plainly what this is */}
+            <h1 className="mt-6 text-[34px] sm:text-5xl lg:text-[48px] font-semibold tracking-[-0.035em] leading-[1.08] text-[#0F1B33]">
+              Send parcels with travellers{' '}
+              <span className="text-kb-500">already going your way.</span>
             </h1>
-            <p className="mt-6 text-lg text-slate-600 leading-relaxed max-w-[540px]">
-              Connect with travellers already heading your way. Send parcels conveniently or earn by carrying them along your journey.
+            <p className="mt-4 text-base sm:text-lg text-slate-600 leading-snug max-w-[540px]">
+              Verified travellers carry your parcel between Indian cities. You agree the price in chat.
             </p>
-            <div className="mt-8 flex flex-col sm:flex-row gap-3">
+
+            {/* Route search: straight to real trips, no sign-up needed to look */}
+            <form onSubmit={searchRoute}
+              className="mt-5bg-white border border-slate-200 rounded-2xl p-3 shadow-[0_18px_40px_-28px_rgba(15,23,42,0.45)] grid sm:grid-cols-[1fr_1fr_auto] gap-2.5 max-w-[580px]"
+              aria-label="Find travellers on your route">
+              <CityInput value={from} onChange={setFrom} placeholder="From city" />
+              <CityInput value={to} onChange={setTo} placeholder="To city" />
+              <button type="submit"
+                className="h-11 px-5 rounded-xl bg-kb-500 hover:bg-kb-600 text-white text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-200">
+                <Search size={17} /> Search
+              </button>
+            </form>
+            <p className="mt-2.5 text-[13px] text-slate-500">Free to search. Sign up only when you want to chat with a traveller.</p>
+
+            <ol className="mt-6 grid sm:grid-cols-3 gap-2.5 max-w-[580px] text-sm text-slate-700">
+              {[
+                ['1', 'Find a traveller on your route'],
+                ['2', 'Agree pickup and price in chat'],
+                ['3', 'Hand over with a one-time code'],
+              ].map(([n, t]) => (
+                <li key={n} className="flex items-center gap-2.5">
+                  <span className="w-6 h-6 shrink-0 rounded-full bg-kb-50 text-kb-600 text-xs font-bold flex items-center justify-center">{n}</span>{t}
+                </li>
+              ))}
+            </ol>
+
+            <div className="mt-7 flex flex-col sm:flex-row gap-3">
               <button type="button" onClick={findTraveller}
                 className="h-12 px-6 rounded-xl bg-kb-500 hover:bg-kb-600 text-white text-[15px] font-semibold flex items-center justify-center gap-2 transition-all hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(255,107,10,0.7)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-200">
-                <Search size={17} /> Find a Traveller
+                <Search size={17} /> Browse all trips
               </button>
               <button type="button" onClick={imTravelling}
                 className="h-12 px-6 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-[15px] font-semibold flex items-center justify-center gap-2 transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-100">
@@ -160,8 +230,53 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <IndiaMap />
+      {/* ── Recruiting: regular travellers as delivery partners ── */}
+      <section id="partners" className="scroll-mt-16 max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 lg:pt-14">
+        <div className="relative overflow-hidden rounded-3xl border border-kb-200 bg-gradient-to-br from-kb-50 via-white to-white p-6 sm:p-8 lg:p-10 grid lg:grid-cols-[1.3fr_1fr] gap-6 lg:gap-10 items-center">
+          <div>
+            <span className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-kb-700 bg-white border border-kb-200 rounded-full px-3 py-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-kb-500 animate-pulse" /> Now onboarding
+            </span>
+            <h2 className="mt-4 text-2xl sm:text-3xl lg:text-[34px] font-semibold tracking-[-0.02em] leading-tight text-[#0F1B33]">
+              Travel between cities often? <span className="text-kb-500">Become a Kabutar delivery partner.</span>
+            </h2>
+            <p className="mt-3 text-[15px] sm:text-base text-slate-600 leading-relaxed max-w-xl">
+              We're looking for regular travellers: weekly commuters, students going home, people travelling for work.
+              Carry parcels on trips you already take and earn on every delivery. No vehicle, no fixed hours, no fees to join.
+            </p>
+            <div className="mt-6 flex flex-col sm:flex-row gap-3">
+              <button type="button" onClick={imTravelling}
+                className="h-12 px-6 rounded-xl bg-kb-500 hover:bg-kb-600 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-200">
+                Become a partner <ArrowRight size={16} />
+              </button>
+              <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Kabutar delivery partner')}`}
+                className="h-12 px-6 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-[15px] font-semibold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-100">
+                <Mail size={16} /> Talk to us
+              </a>
+            </div>
+          </div>
+          <ul className="grid gap-3">
+            {[
+              ['You set the price', 'Choose your price per kg and which parcels you take.'],
+              ['Travel your usual route', 'Post your trip once and senders on that route find you.'],
+              ['Safe handovers', 'ID-verified accounts and a one-time code at pickup and delivery.'],
+              ['Build your reputation', 'Reviews after each delivery bring you more requests.'],
+            ].map(([t, b]) => (
+              <li key={t} className="flex gap-3 bg-white/80 border border-slate-200 rounded-xl p-3.5">
+                <span className="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-kb-500 text-white flex items-center justify-center"><Check size={14} strokeWidth={3} /></span>
+                <span>
+                  <span className="block text-[14.5px] font-semibold text-slate-900">{t}</span>
+                  <span className="block text-[13.5px] text-slate-600 leading-snug">{b}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* Explain how it works before the map, so new visitors get it sooner */}
       <HowItWorks />
+      <IndiaMap />
       <TrustSection />
       <SenderSection onFind={findTraveller} />
       <TravellerSection onPost={imTravelling} />

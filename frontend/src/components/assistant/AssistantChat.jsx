@@ -50,7 +50,7 @@ function ResultCard({ card, onOpen }) {
         </span>
         <span className="text-right shrink-0">
           <span className="block text-[13.5px] font-bold text-slate-900">₹{card.pricePerKg}<span className="text-[10.5px] font-medium text-slate-400">/kg</span></span>
-          <span className="block text-[11px] text-slate-500">{card.kgFree} kg free</span>
+          <span className="block text-[11px] text-slate-500">Space for {card.kgFree} kg</span>
         </span>
       </button>
     );

@@ -240,7 +240,7 @@ export default function TripCard({ trip, showDelete, onDelete, onEdit, onMarkFul
           </div>
           <div className="text-right shrink-0">
             <p className="text-[15px] font-bold text-slate-900 leading-tight">₹{trip.pricePerKg}<span className="text-[11px] font-medium text-slate-400">/kg</span></p>
-            <p className="text-[11.5px] text-slate-500">{trip.availableWeight} kg free</p>
+            <p className="text-[11.5px] text-slate-500">Space for {trip.availableWeight} kg</p>
           </div>
         </div>
         {(trip.pickupStation || trip.pnrNumber || trip.trainNumber || trip.flightNumber) && (
