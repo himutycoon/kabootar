@@ -169,7 +169,7 @@ export default function Layout() {
       </header>
 
       {/* Content — padded so nothing hides behind the bottom nav */}
-      <main style={{ paddingBottom: 'calc(env(safe-area-inset-bottom,0px) + 84px)' }}>
+      <main style={{ paddingBottom: 'calc(env(safe-area-inset-bottom,0px) + 84px + var(--ad-banner-h, 0px))' }}>
         <div key={path} className="animate-fade-in">
           <Suspense fallback={<KabutarLoader fullPage text={null} />}><Outlet /></Suspense>
         </div>

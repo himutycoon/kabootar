@@ -6,4 +6,6 @@
     <string name="custom_url_scheme">in.kabutar.app</string>
     <!-- Google Sign-In web client ID — required by capacitor-google-auth plugin -->
     <string name="server_client_id">705500228139-epbriuarbpoqhpgb3051efn4kgevidvt.apps.googleusercontent.com</string>
+    <!-- AdMob App ID. This is Google's public TEST id; replace with your own ca-app-pub-XXX~YYY before release. -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
 </resources>

@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Fragment } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../lib/api';
 import TripCard from '../components/TripCard';
 import ParcelCard from '../components/ParcelCard';
+import AdSlot from '../components/AdSlot';
 import { TrendingUp, Star, RefreshCw, ChevronRight, Users, Send, Package } from 'lucide-react';
 import { useAuthGate } from '../hooks/useAuthGate';
 import { useAuth } from '../context/AuthContext';
@@ -232,8 +233,8 @@ export default function ExplorePage() {
             )}
           </div>
         ) : kind === 'trips'
-          ? trips.map(t => <TripCard key={t._id} trip={t} />)
-          : parcels.map(p => <ParcelCard key={p._id} parcel={p} />)}
+          ? trips.map((t, i) => <Fragment key={t._id}><TripCard trip={t} />{i % 6 === 5 && <AdSlot className={m.card} />}</Fragment>)
+          : parcels.map((p, i) => <Fragment key={p._id}><ParcelCard parcel={p} />{i % 6 === 5 && <AdSlot className={m.card} />}</Fragment>)}
       </section>
 
       {showTrip && <PostTripModal onClose={() => setShowTrip(false)} onSuccess={() => { setShowTrip(false); load(); }} />}
