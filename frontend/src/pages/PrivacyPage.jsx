@@ -165,7 +165,7 @@ You can opt out of push notifications at any time via your device's notification
   },
   {
     title: '13. Cookies and Tracking',
-    body: `The Kabutar web app (kabutar.in) may use browser local storage and session storage to maintain your login session and preferences. We do not use third-party advertising cookies. We may use Google Analytics to collect anonymised usage data to improve our services.`,
+    body: `The Kabutar web app (kabutar.in) may use browser local storage and session storage to maintain your login session and preferences. We use Google Analytics and Microsoft Clarity on the website to understand how visitors use it (pages viewed, clicks, scrolling, device and approximate location); Clarity may record anonymised sessions and heatmaps, with form fields masked. The website may also show ads from Google AdSense, and the Android app ads from Google AdMob; Google may use cookies or your device's advertising ID to show and measure ads. You can manage ad personalisation at https://adssettings.google.com and opt out of Google Analytics with the browser add-on at https://tools.google.com/dlpage/gaoptout.`,
   },
   {
     title: '14. Changes to This Policy',

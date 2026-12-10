@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { initAnalytics } from './lib/analytics';
 import AppToaster from './components/AppToaster';
 import ReferralLink from './pages/ReferralLink';
 import { Capacitor } from '@capacitor/core';
@@ -137,6 +138,12 @@ function AppRoutes() {
   );
 }
 
+// Starts website analytics once (page views on route changes are recorded by GA4 itself)
+function RouteTracker() {
+  useEffect(() => { initAnalytics(); }, []);
+  return null;
+}
+
 export default function App() {
   const isNative = Capacitor.isNativePlatform();
 
@@ -172,6 +179,7 @@ export default function App() {
       )}
 
       <BrowserRouter>
+        <RouteTracker />
         <AuthProvider>
         <ServiceAreaProvider>
           <AppRoutes />

@@ -14,6 +14,7 @@ import AppShowcase from '../components/landing/AppShowcase';
 import Reveal from '../components/landing/Reveal';
 import SectionIntro from '../components/landing/SectionIntro';
 import CityInput from '../components/CityInput';
+import { trackEvent } from '../lib/analytics';
 import { startSmoothScroll, scrollToSection } from '../components/landing/smooth';
 
 const NAV = [
@@ -61,16 +62,18 @@ export default function LandingPage() {
   const dismissAppBar = () => { sessionStorage.setItem('kb_app_bar_closed', '1'); setShowAppBar(false); };
   const [from, setFrom] = useState('');
   const [to, setTo]     = useState('');
-  const findTraveller = () => navigate('/trips');
+  const findTraveller = () => { trackEvent('browse_trips'); navigate('/trips'); };
+  const install = (where) => () => trackEvent('install_click', { location: where });
   const searchRoute = (e) => {
     e.preventDefault();
+    trackEvent('search_route', { from: from || '(any)', to: to || '(any)' });
     const q = new URLSearchParams();
     if (from) q.set('from', from);
     if (to) q.set('to', to);
     navigate(`/trips${q.toString() ? `?${q}` : ''}`, { state: { from, to } });
   };
-  const imTravelling  = () => navigate('/app', { state: { intent: 'trip' } });
-  const openWeb       = () => navigate('/app');
+  const imTravelling  = (where = 'hero') => { trackEvent('im_travelling', { location: typeof where === 'string' ? where : 'hero' }); navigate('/app', { state: { intent: 'trip' } }); };
+  const openWeb       = () => { trackEvent('open_web_app'); navigate('/app'); };
   const go = (id) => (e) => { e?.preventDefault(); setMenuOpen(false); scrollToSection(id); };
 
   return (
@@ -89,7 +92,7 @@ export default function LandingPage() {
                 <p className="text-[14px] font-semibold truncate">Kabutar app</p>
                 <p className="text-[12px] text-slate-300 truncate">Free on Google Play · faster, with alerts</p>
               </div>
-              <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer"
+              <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" onClick={install('top_bar')}
                 className="h-9 px-4 rounded-lg bg-kb-500 hover:bg-kb-600 text-white text-[13px] font-semibold flex items-center gap-1.5 shrink-0 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-200">
                 <Download size={15} /> Install
               </a>
@@ -108,7 +111,7 @@ export default function LandingPage() {
             ))}
           </nav>
           <div className="hidden lg:flex items-center gap-2.5">
-            <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer"
+            <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" onClick={install('header_desktop')}
               className="h-10 px-4 rounded-lg border border-slate-300 bg-white/80 text-sm font-semibold text-slate-800 hover:bg-white hover:border-slate-400 flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-100">
               <Download size={16} /> Download app
             </a>
@@ -117,7 +120,7 @@ export default function LandingPage() {
               Open web app
             </button>
           </div>
-          {!isIOS && <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer"
+          {!isIOS && <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" onClick={install('header_mobile')}
             className="lg:hidden ml-auto h-9 px-3 rounded-lg border border-kb-500 text-kb-600 text-[13px] font-semibold flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-100">
             <Download size={15} /> Get app
           </a>}
@@ -135,7 +138,7 @@ export default function LandingPage() {
                   <a key={id} href={`#${id}`} onClick={go(id)} className="block px-3 py-3 rounded-lg text-[15px] font-medium text-slate-700 hover:bg-slate-50">{label}</a>
                 ))}
                 <div className="grid grid-cols-2 gap-2 pt-2 pb-1">
-                  <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer"
+                  <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" onClick={install('mobile_menu')}
                     className="h-11 rounded-lg border border-slate-300 text-sm font-semibold text-slate-800 flex items-center justify-center gap-2"><Download size={16} /> Download app</a>
                   <button type="button" onClick={openWeb} className="h-11 rounded-lg bg-kb-500 text-white text-sm font-semibold">Open web app</button>
                 </div>
@@ -204,7 +207,7 @@ export default function LandingPage() {
               </button>
             </div>
             <div className="mt-6 flex items-center gap-3">
-              <PlayStoreBadge height={58} />
+              <PlayStoreBadge height={58} source="hero" />
               <span className="text-[13px] text-slate-500 leading-snug">Also on Android.<br />Same account, same trips.</span>
             </div>
           </Reveal>
@@ -245,11 +248,11 @@ export default function LandingPage() {
               Carry parcels on trips you already take and earn on every delivery. No vehicle, no fixed hours, no fees to join.
             </p>
             <div className="mt-6 flex flex-col sm:flex-row gap-3">
-              <button type="button" onClick={imTravelling}
+              <button type="button" onClick={() => { trackEvent('become_partner'); imTravelling('partner_section'); }}
                 className="h-12 px-6 rounded-xl bg-kb-500 hover:bg-kb-600 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-200">
                 Become a partner <ArrowRight size={16} />
               </button>
-              <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Kabutar delivery partner')}`}
+              <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Kabutar delivery partner')}`} onClick={() => trackEvent('partner_contact')}
                 className="h-12 px-6 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-[15px] font-semibold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-100">
                 <Mail size={16} /> Talk to us
               </a>
@@ -279,7 +282,7 @@ export default function LandingPage() {
       <IndiaMap />
       <TrustSection />
       <SenderSection onFind={findTraveller} />
-      <TravellerSection onPost={imTravelling} />
+      <TravellerSection onPost={() => imTravelling('traveller_section')} />
       <AppShowcase onOpenWeb={openWeb} />
 
       {/* ── Help ── */}
@@ -333,7 +336,7 @@ export default function LandingPage() {
               <button type="button" onClick={findTraveller} className="h-12 px-6 rounded-xl bg-kb-500 hover:bg-kb-600 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-kb-200">
                 <Search size={17} /> Find a Traveller
               </button>
-              <button type="button" onClick={imTravelling} className="h-12 px-6 rounded-xl border border-slate-600 hover:bg-white/5 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30">
+              <button type="button" onClick={() => imTravelling('about')} className="h-12 px-6 rounded-xl border border-slate-600 hover:bg-white/5 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30">
                 I'm Travelling <ArrowRight size={16} />
               </button>
             </div>
@@ -350,7 +353,7 @@ export default function LandingPage() {
             <p className="mt-4 text-sm leading-relaxed max-w-xs">
               Kabutar connects people travelling between Indian cities with people who need parcels sent along the same route.
             </p>
-            <PlayStoreBadge height={52} className="mt-4" />
+            <PlayStoreBadge height={52} className="mt-4" source="footer" />
           </div>
           <div>
             <p className="text-sm font-semibold text-white">Company</p>
