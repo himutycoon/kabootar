@@ -160,8 +160,10 @@ router.post('/verify', async (req, res) => {
 
 // POST /api/auth/profile - Update profile
 router.post('/profile', async (req, res) => {
-  const { idToken, name } = req.body;
+  const { idToken } = req.body;
+  const name = String(req.body.name || '').trim().replace(/\s+/g, ' ');
   if (!idToken || !name) return res.status(400).json({ message: 'idToken and name required' });
+  if (name.length > 60) return res.status(400).json({ message: 'Name is too long (60 characters max)' });
 
   try {
     initFirebase();
@@ -208,11 +210,22 @@ router.patch('/me', protect, async (req, res) => {
     for (const key of allowed) {
       if (req.body[key] !== undefined) updates[key] = req.body[key];
     }
-    if (updates.name !== undefined && !String(updates.name).trim())
+    for (const key of Object.keys(updates)) {
+      if (updates[key] !== null && typeof updates[key] !== 'string')
+        return res.status(400).json({ message: `Invalid ${key}` });
+    }
+    if (updates.name !== undefined && !String(updates.name || '').trim())
       return res.status(400).json({ message: 'Name cannot be empty' });
-    if (updates.name) updates.name = updates.name.trim();
-    if (updates.bio) updates.bio = String(updates.bio).slice(0, 160);
-    if (updates.city) updates.city = updates.city.trim();
+    if (updates.name) {
+      updates.name = updates.name.trim().replace(/\s+/g, ' ');
+      if (updates.name.length > 60) return res.status(400).json({ message: 'Name is too long (60 characters max)' });
+    }
+    if (updates.bio) updates.bio = updates.bio.slice(0, 160);
+    if (updates.city) updates.city = updates.city.trim().slice(0, 80);
+    if (updates.frequentRoute) updates.frequentRoute = updates.frequentRoute.trim().slice(0, 120);
+    // Only photos stored in our own storage — no arbitrary third-party links/trackers
+    if (updates.profileImage && !isTrustedImageUrl(updates.profileImage))
+      return res.status(400).json({ message: 'Invalid image link' });
 
     if (req.body.phone !== undefined) {
       const phoneRegex = /^\+91[6-9]\d{9}$/;
@@ -237,13 +250,31 @@ router.patch('/me', protect, async (req, res) => {
   }
 });
 
-// POST /api/auth/me/phone — add + mark verified (called after Firebase OTP confirmation)
+// POST /api/auth/me/phone — add + mark verified (called after Firebase OTP confirmation).
+// The phone is taken from the Firebase ID token of that OTP sign-in, never from the
+// request body alone: otherwise anyone could mark any number as verified (and a
+// verified number on ADMIN_PHONES is granted admin by /me).
 router.post('/me/phone', protect, async (req, res) => {
   try {
-    const { phone } = req.body;
+    const { idToken } = req.body || {};
+    if (!idToken || typeof idToken !== 'string') {
+      return res.status(400).json({ message: 'Please update the app and verify your phone again.' });
+    }
+    initFirebase();
+    if (!admin.apps.length) return res.status(503).json({ message: 'Phone verification is temporarily unavailable' });
+    let decoded;
+    try {
+      decoded = await admin.auth().verifyIdToken(idToken);
+    } catch {
+      return res.status(401).json({ message: 'Verification expired. Please request a new code.' });
+    }
+    const phone = decoded.phone_number;
     const phoneRegex = /^\+91[6-9]\d{9}$/;
-    if (!phoneRegex.test(phone)) {
-      return res.status(400).json({ message: 'Invalid phone. Use format +91XXXXXXXXXX' });
+    if (!phoneRegex.test(phone || '')) {
+      return res.status(400).json({ message: 'Please verify an Indian mobile number (+91).' });
+    }
+    if (req.body.phone && req.body.phone !== phone) {
+      return res.status(400).json({ message: 'The verified number does not match the number entered.' });
     }
     const taken = await User.findOne({ phone, _id: { $ne: req.user._id } });
     if (taken) {

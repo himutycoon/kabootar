@@ -63,4 +63,16 @@ parcelSchema.index({ tripId: 1, status: 1 });                           // trip 
 parcelSchema.index({ userId: 1, createdAt: -1 });                       // my parcels (sender)
 parcelSchema.index({ travelerId: 1, status: 1 });                       // my parcels (traveller)
 
+// Handover codes must never leave the server inside a parcel: the traveller would
+// see the code they are supposed to get from the sender in person. The sender reads
+// it only through GET /api/otp/:type/active/:parcelId.
+const hideCodes = (_doc, ret) => {
+  delete ret.pickupOtp;
+  delete ret.deliveryOtp;
+  delete ret.pickupOtpAttempts;
+  delete ret.deliveryOtpAttempts;
+  return ret;
+};
+parcelSchema.set('toJSON', { transform: hideCodes });
+
 module.exports = mongoose.model('Parcel', parcelSchema);

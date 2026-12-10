@@ -61,9 +61,10 @@ export default function PhoneVerifyModal({ onClose, onSuccess, prefillPhone }) {
     setLoading(true);
     try {
       // Firebase confirms OTP — proves user owns the number
-      await confirmResult.confirm(code);
-      // Tell backend: set phone + isPhoneVerified = true
-      const { data } = await api.post('/auth/me/phone', { phone: `+91${phone}` });
+      const cred = await confirmResult.confirm(code);
+      // Send the server Firebase's proof of the OTP; it reads the verified number from it
+      const idToken = await cred.user.getIdToken();
+      const { data } = await api.post('/auth/me/phone', { phone: `+91${phone}`, idToken });
       localStorage.setItem('kabootar_user', JSON.stringify(data.user));
       setUser(data.user);
       toast.success('Phone number verified');

@@ -26,7 +26,7 @@ const { getCommittedWeight } = require('../utils/tripCapacity');
 // GET /api/parcels — search open parcels (requires from or to; returns empty otherwise). Newest first, ?page=N
 router.get('/', optionalAuth, async (req, res) => {
   try {
-    const { from, to, status } = req.query;
+    const { from, to } = req.query;
 
     // Require at least one search param — prevents public listing dumps
     if (!from && !to) return res.json({ parcels: [], hasMore: false });
@@ -34,7 +34,8 @@ router.get('/', optionalAuth, async (req, res) => {
     const toQ = to ? keyPrefix(to) : null;
     if ((from && !fromQ) || (to && !toQ)) return res.json({ parcels: [], hasMore: false });
 
-    const filter = { status: status || 'open' };
+    // Public search only ever lists open requests; deals in progress stay private
+    const filter = { status: 'open' };
 
     // Hide parcels from blocked users
     const hidden = await hiddenUserIds(req.user);
@@ -236,7 +237,7 @@ router.post('/:id/accept', protect, async (req, res) => {
     parcel.tripId = trip._id;
     parcel.status = 'accepted';
     parcel.acceptedAt = new Date();
-    if (req.body.offeredPrice) parcel.offeredPrice = Number(req.body.offeredPrice);
+    // The price is the sender's (or one agreed through an offer in chat); the traveller can't set it here
     await parcel.save();
     await parcel.populate('userId', 'name maskedPhone rating');
     await parcel.populate('travelerId', 'name maskedPhone rating');
@@ -270,9 +271,14 @@ router.post('/:id/cancel', protect, async (req, res) => {
     const parcel = await Parcel.findById(req.params.id);
     if (!parcel) return res.status(404).json({ message: 'Parcel not found' });
 
-    const isOwner = parcel.userId.toString() === req.user._id.toString();
-    const isTraveler = parcel.travelerId?.toString() === req.user._id.toString();
-    if (!isOwner && !isTraveler) return res.status(403).json({ message: 'Not authorized' });
+    if (parcel.userId.toString() !== req.user._id.toString())
+      return res.status(403).json({ message: 'Not authorized' });
+    // Once a traveller is involved, use cancel-deal (before pickup); a parcel that is
+    // picked up or delivered can't be cancelled out from under the traveller
+    if (parcel.status !== 'open')
+      return res.status(400).json({ message: parcel.status === 'accepted'
+        ? 'This parcel has a traveller. Cancel the deal instead.'
+        : `This parcel is already ${parcel.status} and can't be cancelled.` });
 
     parcel.status = 'cancelled';
     await parcel.save();
@@ -385,13 +391,15 @@ router.patch('/:id', protect, async (req, res) => {
       for (const key of ownerFields) {
         if (req.body[key] !== undefined) parcel[key] = req.body[key];
       }
+    } else if (isOwner) {
+      // After a deal: the sender may only update the notes. The agreed price can't be
+      // changed by one side alone (it is renegotiated through an offer in chat).
+      if (req.body.description !== undefined) parcel.description = req.body.description;
     } else {
-      // Limited edits only (price negotiation, notes) when accepted or beyond
-      const limitedFields = ['offeredPrice', 'description'];
-      for (const key of limitedFields) {
-        if (req.body[key] !== undefined) parcel[key] = req.body[key];
-      }
+      return res.status(403).json({ message: 'Only the sender can edit this parcel' });
     }
+    if (parcel.offeredPrice != null && !(Number(parcel.offeredPrice) >= 0 && Number(parcel.offeredPrice) <= 100000))
+      return res.status(400).json({ message: 'Enter a price between ₹0 and ₹1,00,000' });
     await parcel.save();
     res.json({ parcel });
   } catch (err) {
