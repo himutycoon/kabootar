@@ -11,8 +11,6 @@
 -dontwarn com.getcapacitor.**
 
 # ── Firebase ──────────────────────────────────────────────────────────────────
--keep class com.google.firebase.** { *; }
--keep class com.google.android.gms.** { *; }
 -keep class com.google.firebase.auth.FirebaseAuth { *; }
 -keep class com.google.firebase.auth.FirebaseAuthSettings { *; }
 -dontwarn com.google.firebase.**
@@ -41,3 +39,12 @@
 
 # ── App classes ───────────────────────────────────────────────────────────────
 -keep class in.kabutar.app.** { *; }
+
+# ── Capacitor plugins (called from JavaScript by class/method name) ─────────
+-keep class io.capawesome.capacitorjs.plugins.** { *; }
+-keep class com.codetrixstudio.capacitor.GoogleAuth.** { *; }
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+# Firebase and Google Play services ship their own R8 rules (consumer rules), so
+# they are no longer kept whole here; keeping them whole blocked obfuscation.

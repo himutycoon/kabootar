@@ -58,6 +58,43 @@ function LandingGate() {
   );
 }
 
+// App Links: a kabutar.in link tapped elsewhere (WhatsApp, a share card, a referral)
+// opens the app; go to that screen. Covers a cold start (launch URL) and a running app.
+function DeepLinkHandler() {
+  const navigate = useNavigate();
+  const navRef = useRef(navigate);
+  useEffect(() => { navRef.current = navigate; }, [navigate]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return undefined;
+    let handle = null;
+    let cancelled = false;
+    // On a cold start the launch URL and the open event can both report the same link
+    let lastUrl = '';
+    let lastAt = 0;
+    const open = (url) => {
+      if (!url || (url === lastUrl && Date.now() - lastAt < 3000)) return;
+      lastAt = Date.now();
+      try {
+        const u = new URL(url);
+        if (!/^(www\.)?kabutar\.in$/i.test(u.hostname)) return; // e.g. Firebase auth on app.kabutar.in
+        lastUrl = url;
+        const path = (u.pathname || '/') + u.search;
+        navRef.current(path === '/' ? '/app' : path, { replace: false });
+      } catch { /* not a URL */ }
+    };
+    import('@capacitor/app').then(async ({ App }) => {
+      if (cancelled) return;
+      const launch = await App.getLaunchUrl().catch(() => null);
+      open(launch?.url);
+      const h = await App.addListener('appUrlOpen', (e) => open(e.url));
+      if (cancelled) h.remove(); else handle = h;
+    });
+    return () => { cancelled = true; handle?.remove(); };
+  }, []);
+  return null;
+}
+
 // Handles Android hardware back button via React Router
 function AndroidBackHandler() {
   const navigate  = useNavigate();
@@ -106,6 +143,7 @@ function AppRoutes() {
   return (
     <>
       <AndroidBackHandler />
+      <DeepLinkHandler />
       <PushNavBridge />
       <Suspense fallback={<KabutarLoader fullPage text={null} />}>
       <Routes>

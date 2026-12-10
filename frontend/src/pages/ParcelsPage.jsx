@@ -76,6 +76,13 @@ export default function ParcelsPage() {
     from: routerLoc.state?.from || new URLSearchParams(routerLoc.search).get('from') || '',
     to:   routerLoc.state?.to   || new URLSearchParams(routerLoc.search).get('to')   || '',
   });
+  // A new link (e.g. a shared route opened while this page is already showing) updates the search
+  useEffect(() => {
+    const q = new URLSearchParams(routerLoc.search);
+    const from = q.get('from') || '', to = q.get('to') || '';
+    // Same route as now (e.g. first render): keep the state object so nothing reloads
+    if (from || to) setSearch(prev => (prev.from === from && prev.to === to ? prev : { ...prev, from, to }));
+  }, [routerLoc.search]);
   const [activeFilter,setActiveFilter]= useState('all');
 
   const touchStartY  = useRef(0);

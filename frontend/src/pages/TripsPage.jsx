@@ -91,6 +91,13 @@ export default function TripsPage() {
     to:   location.state?.to   || new URLSearchParams(location.search).get('to')   || '',
     date: location.state?.date || '',
   });
+  // A new link (e.g. a shared route opened while this page is already showing) updates the search
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const from = q.get('from') || '', to = q.get('to') || '';
+    // Same route as now (e.g. first render): keep the state object so nothing reloads
+    if (from || to) setSearch(prev => (prev.from === from && prev.to === to ? prev : { ...prev, from, to, date: '' }));
+  }, [location.search]);
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'nearby' | 'recent'
 
   const touchStartY  = useRef(0);

@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.kabutar.app",
+      "sha256_cert_fingerprints": [
+        "52:42:DB:31:D1:24:1E:FD:9E:EA:39:9D:66:5A:2C:D0:BE:2D:C5:BF:DA:C5:BC:47:B6:A7:30:C6:57:F7:7C:ED",
+        "93:38:30:69:A1:45:76:E3:77:8B:68:2E:54:8B:88:27:C7:CC:A7:A7:CE:0B:E5:0D:3A:DD:F9:51:D4:46:8F:E9"
+      ]
+    }
+  }
+]
