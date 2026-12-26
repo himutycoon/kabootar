@@ -35,7 +35,7 @@ router.get('/me', protect, async (req, res) => {
     const accountAge = Date.now() - new Date(req.user.createdAt || 0).getTime();
     res.json({
       code,
-      shareUrl: `https://kabutar.in/r/${code}`,
+      shareUrl: `https://www.kabutar.in/r/${code}`,
       points: req.user.points || 0,
       stats: { joined: (by.pending || 0) + (by.qualified || 0) + (by.rejected || 0), qualified: by.qualified || 0, pending: by.pending || 0, pointsEarned: earned[0]?.total || 0 },
       referrals: referrals.map(r => ({ _id: r._id, name: firstName(r.refereeId), status: r.status, createdAt: r.createdAt, qualifiedAt: r.qualifiedAt })),

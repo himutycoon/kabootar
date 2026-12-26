@@ -85,7 +85,7 @@ function buildMessage({ token, topic, title, body, data = {}, screen = '/' }) {
         vibrate: [200, 100, 200],
         requireInteraction: false,
       },
-      fcm_options: { link: `https://kabutar.in${screen}` },
+      fcm_options: { link: `https://www.kabutar.in${screen}` },
     },
     apns: {
       payload: { aps: { sound: 'default', badge: 1 } },

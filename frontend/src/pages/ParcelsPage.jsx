@@ -241,7 +241,7 @@ export default function ParcelsPage() {
             {tab === 'mine' ? (
               <EmptyState icon={Package} title="No parcel requests yet"
                 body="Post a request with your route, item and weight, and travellers heading that way can reach you."
-                actionLabel="Send a parcel" onAction={() => setShowModal(true)} />
+                actionLabel="Send a parcel" onAction={() => authGate(() => setShowModal(true))} />
             ) : (
               <EmptyState icon={SearchX}
                 title={activeFilter === 'nearby' && loc.city ? `No parcels found near ${loc.city}` : 'No open requests on this route'}
@@ -309,7 +309,7 @@ export default function ParcelsPage() {
           <div className={m.card}>
             {tab === 'mine' ? (
               <EmptyState icon={Package} title="No parcel requests yet"
-                body="Post a request and travellers heading your way can reach you." actionLabel="Send a parcel" onAction={() => setShowModal(true)} />
+                body="Post a request and travellers heading your way can reach you." actionLabel="Send a parcel" onAction={() => authGate(() => setShowModal(true))} />
             ) : (
               <EmptyState icon={SearchX}
                 title={activeFilter === 'nearby' && loc.city ? `No parcels near ${loc.city}` : 'No open requests on this route'}

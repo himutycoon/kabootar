@@ -16,6 +16,7 @@ const AssistantBubble = lazy(() => import('./assistant/AssistantBubble'));
 const KABU_SCREENS = { '/app': 'home', '/explore': 'home', '/messages': 'chat' };
 import { useDesktopWeb } from '../hooks/useDesktopWeb';
 import { Sheet, ListRow } from './mobile/ui';
+import { setBannerHidden } from '../lib/ads';
 
 export default function Layout() {
   const { user } = useAuth();
@@ -95,6 +96,12 @@ export default function Layout() {
     return () => { document.removeEventListener('focusin', onIn); document.removeEventListener('focusout', onOut); };
   }, []);
 
+  // App ad banner: hide while typing (keyboard) and on screens where it would cover the content
+  useEffect(() => { setBannerHidden('typing', typing); }, [typing]);
+  useEffect(() => {
+    setBannerHidden('screen', /^\/(chat\/|kyc|login|complete-profile)/.test(location.pathname));
+  }, [location.pathname]);
+
   const isDesktopWeb = useDesktopWeb();
   const openAlerts   = () => { localStorage.setItem('kabutar_alerts_seen', Date.now().toString()); setNotifUnread(0); navigate('/notifications'); };
   const openMessages = () => authGate(() => { setChatUnread(0); navigate('/messages'); });
@@ -169,7 +176,8 @@ export default function Layout() {
       </header>
 
       {/* Content — padded so nothing hides behind the bottom nav */}
-      <main style={{ paddingBottom: 'calc(env(safe-area-inset-bottom,0px) + 84px + var(--ad-banner-h, 0px))' }}>
+      {/* Extra room on screens with the Kabu button, so it never sits on the last card's buttons */}
+      <main style={{ paddingBottom: `calc(env(safe-area-inset-bottom,0px) + ${KABU_SCREENS[path] ? 148 : 84}px + var(--ad-banner-h, 0px))` }}>
         <div key={path} className="animate-fade-in">
           <Suspense fallback={<KabutarLoader fullPage text={null} />}><Outlet /></Suspense>
         </div>

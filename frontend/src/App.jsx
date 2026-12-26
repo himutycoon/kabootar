@@ -53,7 +53,8 @@ function LandingGate() {
   return (
     <>
       <LandingPage />
-      <Suspense fallback={null}><AssistantBubble context="landing" desktop={window.innerWidth >= 1024} /></Suspense>
+      <Suspense fallback={null}><AssistantBubble context="landing" desktop={window.innerWidth >= 1024}
+        showAfterScroll={window.innerWidth >= 1024 ? 0 : Math.round(window.innerHeight * 0.9)} /></Suspense>
     </>
   );
 }
@@ -149,7 +150,7 @@ function AppRoutes() {
       <Routes>
         {/* Landing page at root — smart gate: guests see landing, users go to /app */}
         <Route path="/" element={<LandingGate />} />
-        <Route path="/login" element={<PublicOnlyRoute><LoginPage /><Suspense fallback={null}><AssistantBubble context="login" lifted /></Suspense></PublicOnlyRoute>} />
+        <Route path="/login" element={<PublicOnlyRoute><LoginPage /><Suspense fallback={null}><AssistantBubble context="login" top={window.innerWidth < 1024} lifted /></Suspense></PublicOnlyRoute>} />
         <Route element={<Layout />}>
           <Route path="/app" element={<Dashboard />} />
           <Route path="/explore" element={<ExplorePage />} />

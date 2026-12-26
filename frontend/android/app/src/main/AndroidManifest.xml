@@ -54,14 +54,14 @@
             </intent-filter>
 
             <!-- App Links: shared kabutar.in links open in the app when it is installed.
-                 Verified by https://kabutar.in/.well-known/assetlinks.json. Legal pages,
+                 Verified by https://www.kabutar.in/.well-known/assetlinks.json. Legal pages,
                  account deletion and the landing page stay in the browser. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
-                <data android:host="kabutar.in" />
+                <!-- www only: kabutar.in redirects to www, and Android won't verify a redirected assetlinks.json -->
                 <data android:host="www.kabutar.in" />
                 <data android:pathPrefix="/trips" />
                 <data android:pathPrefix="/parcels" />

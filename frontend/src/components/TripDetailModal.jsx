@@ -54,7 +54,7 @@ export default function TripDetailModal({ trip, onClose }) {
 
   const handleChat = () => { onClose(); authGate(() => navigate(`/chat/${traveller._id}`)); };
   const handleShare = () => {
-    const text = `Kabutar — traveller available\n${trip.fromCity} → ${trip.toCity}\n${formatTripDatesLong(trip)} · ${meta.label}\nCan carry ${trip.availableWeight} kg · ₹${trip.pricePerKg}/kg\nhttps://kabutar.in`;
+    const text = `Kabutar — traveller available\n${trip.fromCity} → ${trip.toCity}\n${formatTripDatesLong(trip)} · ${meta.label}\nCan carry ${trip.availableWeight} kg · ₹${trip.pricePerKg}/kg\nhttps://www.kabutar.in/trips?from=${encodeURIComponent(trip.fromCity)}&to=${encodeURIComponent(trip.toCity)}`;
     if (navigator.share) navigator.share({ title: 'Kabutar traveller', text }).catch(() => {});
     else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   };

@@ -47,7 +47,8 @@ async function showNativeBanner() {
 
     // Reserve space under the content so the banner never hides the last item.
     AdMob.addListener(BannerAdPluginEvents.SizeChanged, ({ height }) => {
-      document.documentElement.style.setProperty('--ad-banner-h', `${height || 0}px`);
+      bannerHeight = height || 0;
+      applyBannerSpace();
     });
 
     await AdMob.showBanner({
@@ -57,12 +58,58 @@ async function showNativeBanner() {
       margin: NAV_HEIGHT + bottomInset(),
       isTesting: ADMOB_TESTING,
     });
+    admob = AdMob;
+    bannerShown = true;
+    syncBanner();
   } catch (err) {
     console.warn('[ads] AdMob banner failed', err);
   }
 }
 
+// ── Hiding the banner where it would get in the way ──────────────────────────
+// The native banner floats above the WebView, so it would cover a chat box, the
+// keyboard area or a form's buttons. Callers register reasons; any reason hides it.
+let admob = null;
+let bannerShown = false;   // shown at least once (so it exists to hide/resume)
+let bannerVisible = true;
+let bannerHeight = 0;
+const hideReasons = new Set();
+
+function applyBannerSpace() {
+  const h = bannerVisible && bannerShown ? bannerHeight : 0;
+  document.documentElement.style.setProperty('--ad-banner-h', `${h}px`);
+}
+
+function syncBanner() {
+  const want = hideReasons.size === 0;
+  if (!admob || !bannerShown || want === bannerVisible) return applyBannerSpace();
+  bannerVisible = want;
+  applyBannerSpace();
+  (want ? admob.resumeBanner() : admob.hideBanner()).catch(() => {});
+}
+
+export function setBannerHidden(reason, hidden) {
+  if (hidden) hideReasons.add(reason); else hideReasons.delete(reason);
+  syncBanner();
+}
+
+// Any open dialog or full-screen overlay (sheets, photo viewer, onboarding, splash)
+// hides the banner, which would otherwise sit on top of its buttons
+function watchOverlays() {
+  const OVERLAY = '[role="dialog"], [aria-modal="true"], .fixed.inset-0';
+  let queued = false;
+  const check = () => {
+    queued = false;
+    const open = [...document.querySelectorAll(OVERLAY)].some(el => el.getClientRects().length > 0);
+    setBannerHidden('overlay', open);
+  };
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(check); } })
+    .observe(document.body, { childList: true, subtree: true });
+  check();
+}
+
 export function initAds() {
   loadAdSenseScript();
+  if (isNative() && ADMOB_BANNER_ID) watchOverlays();
   showNativeBanner();
 }
