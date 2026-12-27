@@ -84,7 +84,7 @@ const KNOWLEDGE = [
     id: 'city-not-available',
     title: 'My city is not available',
     keywords: ['city not', 'not available', 'my city', 'service area', 'launch city', 'cities', 'not allowed city', 'which cities'],
-    content: 'Kabutar may be open in selected cities while it launches; when a city is not available yet you will see a message while posting. Try the nearest listed city, or email kabutar.support@gmail.com to ask for your city.',
+    content: 'You can post trips and parcels between any cities or towns in India. If your town is not in the suggestions, type its name and choose "Use" to add it as typed. If nobody is on your route yet, set a route alert to be told when someone posts it.',
   },
   {
     id: 'packing',

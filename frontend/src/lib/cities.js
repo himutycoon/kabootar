@@ -1,3 +1,6 @@
+import { cityKey } from './cityKey.js';
+import { CITY_ROWS } from './indiaCities.js';
+
 // Indian cities for city autocomplete — expanded list
 export const INDIAN_CITIES = [
   // Metro / major
@@ -50,19 +53,31 @@ export const INDIAN_CITIES = [
   "Leh","Kargil",
 ].sort();
 
-// Deduplicate
-const unique = [...new Set(INDIAN_CITIES)].sort();
+// Merge in every city and town from the full state-by-state list, without spelling duplicates
+const CITY_STATE = new Map(CITY_ROWS.map(({ city, state }) => [cityKey(city), state]));
+const seenKeys = new Set();
+const unique = [...INDIAN_CITIES, ...CITY_ROWS.map(r => r.city)]
+  .filter((c) => { const k = cityKey(c); if (seenKeys.has(k)) return false; seenKeys.add(k); return true; })
+  .sort();
 INDIAN_CITIES.length = 0;
 INDIAN_CITIES.push(...unique);
 
-// Generic prefix-then-contains matcher over any city list (used for both the
-// full INDIAN_CITIES list and an admin-restricted allowed-cities list)
-export function filterFromList(query, list) {
-  if (!query || query.length < 1) return [];
-  const q = query.toLowerCase();
-  const starts = list.filter(c => c.toLowerCase().startsWith(q));
-  const contains = list.filter(c => !c.toLowerCase().startsWith(q) && c.toLowerCase().includes(q));
-  return [...starts, ...contains].slice(0, 8);
+// Search: exact/alias match first, then names starting with the query, then a word starting with it,
+// then anything containing it. "bombay" finds Mumbai, "sharif" finds Bihar Sharif.
+export function filterFromList(query, list, limit = 8) {
+  if (!query || !query.trim()) return [];
+  const q = query.trim().toLowerCase();
+  const qk = cityKey(q);
+  const exact = [], starts = [], word = [], contains = [];
+  for (const c of list) {
+    const l = c.toLowerCase();
+    if (cityKey(c) === qk) exact.push(c);
+    else if (l.startsWith(q)) starts.push(c);
+    else if (l.split(/[\s(-]+/).some((w) => w.startsWith(q))) word.push(c);
+    else if (q.length > 2 && l.includes(q)) contains.push(c);
+  }
+  const byLen = (x, y) => x.length - y.length || x.localeCompare(y);
+  return [...exact, ...starts.sort(byLen), ...word.sort(byLen), ...contains.sort(byLen)].slice(0, limit);
 }
 
 export function filterCities(query) {
@@ -71,8 +86,22 @@ export function filterCities(query) {
 
 export function isValidCity(value, list = INDIAN_CITIES) {
   if (!value) return false;
-  return list.some(c => c.toLowerCase() === value.toLowerCase());
+  const k = cityKey(value);
+  return list.some(c => cityKey(c) === k);
 }
+
+// The listed spelling for a typed name ("bombay" → "Mumbai"), or null if it isn't listed
+export function canonicalCity(value, list = INDIAN_CITIES) {
+  if (!value) return null;
+  const k = cityKey(value);
+  return list.find(c => cityKey(c) === k) || null;
+}
+
+// "sitamarhi road" → "Sitamarhi Road", for places typed in that aren't on the list
+export const tidyCityName = (s) => String(s || '').replace(/[^A-Za-z .'()-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40)
+  .replace(/\b([a-z])/g, (m) => m.toUpperCase());
+
+export const stateOf = (city) => CITY_STATE.get(cityKey(city)) || '';
 
 // Popular cities shown when input is focused but empty
 export const POPULAR_CITIES_TOP = [
@@ -80,39 +109,10 @@ export const POPULAR_CITIES_TOP = [
   'Bangalore','Hyderabad','Chennai','Darbhanga','Muzaffarpur',
 ];
 
-// Every city in INDIAN_CITIES, grouped by state — powers the admin
-// "Add Launch City" state → city dropdowns (cities.js is the source of truth).
-export const CITIES_BY_STATE = {
-  'Andhra Pradesh':    ['Guntur','Kakinada','Nellore','Tirupati','Vijayawada','Visakhapatnam'],
-  'Arunachal Pradesh':  ['Itanagar'],
-  'Assam':              ['Dibrugarh','Guwahati','Silchar'],
-  'Bihar':              ['Araria','Arrah','Begusarai','Bhagalpur','Buxar','Chapra','Darbhanga','Forbesganj','Gaya','Hajipur','Jehanabad','Katihar','Kishanganj','Madhubani','Motihari','Munger','Muzaffarpur','Nalanda','Nawada','Patna','Purnia','Samastipur','Sitamarhi','Siwan','Supaul'],
-  'Chandigarh':         ['Chandigarh'],
-  'Chhattisgarh':       ['Bhilai','Bilaspur','Raipur'],
-  'Delhi':              ['Delhi'],
-  'Goa':                ['Goa'],
-  'Gujarat':            ['Ahmedabad','Anand','Gandhinagar','Junagadh','Mehsana','Rajkot','Surat','Vadodara'],
-  'Haryana':            ['Ambala','Faridabad','Gurgaon','Hisar','Karnal','Rohtak'],
-  'Himachal Pradesh':   ['Dharamshala','Shimla'],
-  'Jammu & Kashmir':    ['Jammu','Srinagar'],
-  'Jharkhand':          ['Bokaro','Dhanbad','Jamshedpur','Ranchi'],
-  'Karnataka':          ['Bangalore','Belgaum','Gulbarga','Hubli','Mangalore','Mysore'],
-  'Kerala':             ['Kochi','Kozhikode','Palakkad','Thiruvananthapuram','Thrissur'],
-  'Ladakh':             ['Kargil','Leh'],
-  'Madhya Pradesh':     ['Bhopal','Gwalior','Indore','Jabalpur'],
-  'Maharashtra':        ['Aurangabad','Kolhapur','Latur','Mumbai','Nagpur','Nanded','Nashik','Pune','Solapur','Thane'],
-  'Manipur':            ['Imphal'],
-  'Meghalaya':          ['Shillong'],
-  'Mizoram':            ['Aizawl'],
-  'Nagaland':           ['Kohima'],
-  'Odisha':             ['Bhubaneswar','Cuttack','Rourkela'],
-  'Punjab':             ['Amritsar','Jalandhar','Ludhiana','Patiala'],
-  'Rajasthan':          ['Ajmer','Bikaner','Jaipur','Jodhpur','Kota','Udaipur'],
-  'Tamil Nadu':         ['Chennai','Coimbatore','Madurai','Salem','Tiruchirappalli','Tiruvallur'],
-  'Telangana':          ['Hyderabad','Warangal'],
-  'Uttar Pradesh':      ['Agra','Aligarh','Bareilly','Ghaziabad','Gorakhpur','Kanpur','Lucknow','Mathura','Meerut','Noida','Prayagraj','Varanasi'],
-  'Uttarakhand':        ['Dehradun','Haridwar','Rishikesh'],
-  'West Bengal':        ['Asansol','Durgapur','Kolkata','Siliguri'],
-};
+// Every listed city grouped by state, powers the admin "Add Launch City" state → city dropdowns
+export const CITIES_BY_STATE = CITY_ROWS.reduce((acc, { city, state }) => {
+  (acc[state] ||= []).push(city);
+  return acc;
+}, {});
 
 export const INDIAN_STATES = Object.keys(CITIES_BY_STATE).sort();

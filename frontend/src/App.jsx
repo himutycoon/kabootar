@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { initAnalytics } from './lib/analytics';
 import AppToaster from './components/AppToaster';
+import SlowNetworkPill from './components/SlowNetworkPill';
 import ReferralLink from './pages/ReferralLink';
 import { Capacitor } from '@capacitor/core';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -223,6 +224,7 @@ export default function App() {
         <ServiceAreaProvider>
           <AppRoutes />
           <AppToaster />
+          <SlowNetworkPill />
         </ServiceAreaProvider>
         </AuthProvider>
       </BrowserRouter>

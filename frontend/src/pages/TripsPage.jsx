@@ -26,6 +26,7 @@ const mergeById = (prev, next) => { const seen = new Set(prev.map(x => x._id)); 
 
 import { RouteAlertButton } from '../components/ProfileExtras';
 import OfflineNotice from '../components/OfflineNotice';
+import NoRouteResults from '../components/NoRouteResults';
 import { saveCache, readCache, isOffline } from '../lib/offlineCache';
 
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
@@ -296,13 +297,15 @@ export default function TripsPage() {
             ) : loading ? (
               <Card className="divide-y divide-slate-100"><RowSkeleton /><RowSkeleton /><RowSkeleton /></Card>
             ) : filteredTrips.length === 0 ? (
-              <Card>
-                <EmptyState icon={SearchX}
-                  title={activeFilter === 'nearby' && loc.city ? `No travellers found near ${loc.city}` : 'No travellers on this route yet'}
-                  body={activeFilter !== 'all' ? 'Try showing all results.' : 'Try another date or nearby city, or post a parcel request so travellers can find you.'}
-                  actionLabel={activeFilter !== 'all' ? 'Show all results' : undefined}
-                  onAction={() => setActiveFilter('all')} />
-              </Card>
+              activeFilter === 'all' ? (
+                <NoRouteResults kind="trips" from={search.from} to={search.to} onSearch={next => setSearch(prev => ({ ...prev, ...next }))} />
+              ) : (
+                <Card>
+                  <EmptyState icon={SearchX}
+                    title={activeFilter === 'nearby' && loc.city ? `No travellers found near ${loc.city}` : 'No travellers match this filter'}
+                    body="Try showing all results." actionLabel="Show all results" onAction={() => setActiveFilter('all')} />
+                </Card>
+              )
             ) : <>{rows(filteredTrips)}{showMore}</>}
           </>
         )}
@@ -367,7 +370,7 @@ export default function TripsPage() {
           )}
 
           {offlineAt && !loading && <OfflineNotice at={offlineAt} onRetry={fetchTrips} />}
-          {hasSearched && !loading && search.from && search.to && <AlertStrip from={search.from} to={search.to} />}
+          {hasSearched && !loading && search.from && search.to && filteredTrips.length > 0 && <AlertStrip from={search.from} to={search.to} />}
 
           {!hasSearched ? (
             <div className={m.card}><EmptyState icon={Search} title="Search for travellers"
@@ -375,13 +378,15 @@ export default function TripsPage() {
           ) : loading ? (
             <div className="space-y-3"><CardSkeleton /><CardSkeleton /></div>
           ) : filteredTrips.length === 0 ? (
-            <div className={m.card}>
-              <EmptyState icon={SearchX}
-                title={activeFilter === 'nearby' && loc.city ? `No travellers near ${loc.city}` : 'No travellers on this route yet'}
-                body={activeFilter !== 'all' ? 'Try showing all results.' : 'Try another date or nearby city, or post a parcel request so travellers can find you.'}
-                actionLabel={activeFilter !== 'all' ? 'Show all results' : undefined}
-                onAction={() => setActiveFilter('all')} />
-            </div>
+            activeFilter === 'all' ? (
+              <NoRouteResults kind="trips" from={search.from} to={search.to} onSearch={next => setSearch(prev => ({ ...prev, ...next }))} />
+            ) : (
+              <div className={m.card}>
+                <EmptyState icon={SearchX}
+                  title={activeFilter === 'nearby' && loc.city ? `No travellers near ${loc.city}` : 'No travellers match this filter'}
+                  body="Try showing all results." actionLabel="Show all results" onAction={() => setActiveFilter('all')} />
+              </div>
+            )
           ) : (
             <>
               <div className="flex items-center justify-between px-1">

@@ -137,7 +137,7 @@ function showForegroundToast(title, body, data = {}) {
   setTimeout(() => pushToasts.delete(id), 15000);
   import('react-hot-toast').then(({ default: toast }) => {
     toast(body ? `${title}
-${body}` : title, { id, duration: 6000 });
+${body}` : title, { id, duration: 5000 });
   });
 }
 

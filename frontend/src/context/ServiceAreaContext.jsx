@@ -1,9 +1,8 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import api from '../lib/api';
 
-// Admin-managed launch cities. Empty list = app is unrestricted (default,
-// pre-launch-config state). Once the admin adds cities, trip/parcel posting
-// is limited to routes between them — see PostTripModal / PostParcelModal.
+// Admin-managed launch cities. Posting is open to every city and town in India, so this list no
+// longer restricts anything (isRestricted stays false); it's kept for the admin page and the assistant.
 const ServiceAreaContext = createContext({ cities: [], cityNames: [], isRestricted: false, loading: true });
 
 export const ServiceAreaProvider = ({ children }) => {
@@ -19,7 +18,7 @@ export const ServiceAreaProvider = ({ children }) => {
   const cityNames = cities.map(c => c.city);
 
   return (
-    <ServiceAreaContext.Provider value={{ cities, cityNames, isRestricted: cityNames.length > 0, loading }}>
+    <ServiceAreaContext.Provider value={{ cities, cityNames, isRestricted: false, loading }}>
       {children}
     </ServiceAreaContext.Provider>
   );

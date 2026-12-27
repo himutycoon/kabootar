@@ -24,6 +24,7 @@ const mergeById = (prev, next) => { const seen = new Set(prev.map(x => x._id)); 
 
 import { RouteAlertButton } from '../components/ProfileExtras';
 import OfflineNotice from '../components/OfflineNotice';
+import NoRouteResults from '../components/NoRouteResults';
 import { saveCache, readCache, isOffline } from '../lib/offlineCache';
 
 const PULL_THRESHOLD = 64;
@@ -229,13 +230,15 @@ export default function ParcelsPage() {
         )}
 
         {tab === 'all' && offlineAt && !loading && <OfflineNotice at={offlineAt} onRetry={fetchParcels} />}
-        {tab === 'all' && hasSearched && !loading && search.from && search.to && <AlertStrip from={search.from} to={search.to} />}
+        {tab === 'all' && hasSearched && !loading && search.from && search.to && filtered.length > 0 && <AlertStrip from={search.from} to={search.to} />}
 
         {!showResults ? (
           <Card><EmptyState icon={Search} title="Search parcel requests"
             body="Enter a pickup or destination city to see open requests you could carry on your trip." /></Card>
         ) : loading && tab === 'all' ? (
           <Card className="divide-y divide-slate-100"><RowSkeleton /><RowSkeleton /><RowSkeleton /></Card>
+        ) : filtered.length === 0 && tab === 'all' && activeFilter === 'all' ? (
+          <NoRouteResults kind="parcels" from={search.from} to={search.to} onSearch={next => setSearch(prev => ({ ...prev, ...next }))} />
         ) : filtered.length === 0 ? (
           <Card>
             {tab === 'mine' ? (
@@ -244,10 +247,8 @@ export default function ParcelsPage() {
                 actionLabel="Send a parcel" onAction={() => authGate(() => setShowModal(true))} />
             ) : (
               <EmptyState icon={SearchX}
-                title={activeFilter === 'nearby' && loc.city ? `No parcels found near ${loc.city}` : 'No open requests on this route'}
-                body={activeFilter !== 'all' ? 'Try showing all results.' : 'Try a nearby city, or check back later.'}
-                actionLabel={activeFilter !== 'all' ? 'Show all results' : undefined}
-                onAction={() => setActiveFilter('all')} />
+                title={activeFilter === 'nearby' && loc.city ? `No parcels found near ${loc.city}` : 'No requests match this filter'}
+                body="Try showing all results." actionLabel="Show all results" onAction={() => setActiveFilter('all')} />
             )}
           </Card>
         ) : (
@@ -298,13 +299,15 @@ export default function ParcelsPage() {
         )}
 
         {tab === 'all' && offlineAt && !loading && <OfflineNotice at={offlineAt} onRetry={fetchParcels} />}
-        {tab === 'all' && hasSearched && !loading && search.from && search.to && <AlertStrip from={search.from} to={search.to} />}
+        {tab === 'all' && hasSearched && !loading && search.from && search.to && filtered.length > 0 && <AlertStrip from={search.from} to={search.to} />}
 
         {tab === 'all' && !hasSearched ? (
           <div className={m.card}><EmptyState icon={Search} title="Search parcel requests"
             body="Enter a pickup or destination city to see requests you could carry on your trip." /></div>
         ) : loading && tab === 'all' ? (
           <div className="space-y-3"><CardSkeleton /><CardSkeleton /></div>
+        ) : filtered.length === 0 && tab === 'all' && activeFilter === 'all' ? (
+          <NoRouteResults kind="parcels" from={search.from} to={search.to} onSearch={next => setSearch(prev => ({ ...prev, ...next }))} />
         ) : filtered.length === 0 ? (
           <div className={m.card}>
             {tab === 'mine' ? (
@@ -312,10 +315,8 @@ export default function ParcelsPage() {
                 body="Post a request and travellers heading your way can reach you." actionLabel="Send a parcel" onAction={() => authGate(() => setShowModal(true))} />
             ) : (
               <EmptyState icon={SearchX}
-                title={activeFilter === 'nearby' && loc.city ? `No parcels near ${loc.city}` : 'No open requests on this route'}
-                body={activeFilter !== 'all' ? 'Try showing all results.' : 'Try a nearby city, or check back later.'}
-                actionLabel={activeFilter !== 'all' ? 'Show all results' : undefined}
-                onAction={() => setActiveFilter('all')} />
+                title={activeFilter === 'nearby' && loc.city ? `No parcels near ${loc.city}` : 'No requests match this filter'}
+                body="Try showing all results." actionLabel="Show all results" onAction={() => setActiveFilter('all')} />
             )}
           </div>
         ) : (

@@ -110,10 +110,10 @@ export function EmptyState({ icon, title, body, actionLabel, onAction, children 
 
 export const RowSkeleton = () => (
   <div className="flex items-center gap-4 px-5 py-4">
-    <div className="w-10 h-10 rounded-full bg-slate-100 animate-pulse" />
+    <div className="w-10 h-10 rounded-full kb-shimmer" />
     <div className="flex-1 space-y-2">
-      <div className="h-3 w-1/3 bg-slate-100 rounded animate-pulse" />
-      <div className="h-3 w-1/2 bg-slate-100 rounded animate-pulse" />
+      <div className="h-3 w-1/3 rounded kb-shimmer" />
+      <div className="h-3 w-1/2 rounded kb-shimmer" />
     </div>
   </div>
 );
