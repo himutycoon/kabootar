@@ -29,7 +29,7 @@ const CSS = `
   .lm-comet, .lm-pulse { animation: none; display: none }
 }`;
 
-export default function LoginMap({ className = '' }) {
+export default function LoginMap({ className = '', labels = true }) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className={className} aria-hidden="true" preserveAspectRatio="xMidYMid meet">
       <style>{CSS}</style>
@@ -65,7 +65,7 @@ export default function LoginMap({ className = '' }) {
           <g key={n}>
             <circle cx={x} cy={y} r="7" fill="#FF6B0A" opacity=".5" className="lm-pulse" style={{ animationDelay: `${(i * 0.53) % 3.2}s` }} />
             <circle cx={x} cy={y} r="4" fill="#FF8A3D" stroke="#0B1220" strokeWidth="1.5" />
-            {LABELS.includes(n) && (
+            {labels && LABELS.includes(n) && (
               <text x={x} y={y - 12} textAnchor="middle" fontSize="13" fontWeight="600" fill="#CBD5E1"
                 fontFamily="Inter, sans-serif" stroke="#0B1220" strokeWidth="3" paintOrder="stroke">{n}</text>
             )}

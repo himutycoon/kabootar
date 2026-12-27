@@ -150,7 +150,7 @@ function AppRoutes() {
       <Routes>
         {/* Landing page at root — smart gate: guests see landing, users go to /app */}
         <Route path="/" element={<LandingGate />} />
-        <Route path="/login" element={<PublicOnlyRoute><LoginPage /><Suspense fallback={null}><AssistantBubble context="login" top={window.innerWidth < 1024} lifted /></Suspense></PublicOnlyRoute>} />
+        <Route path="/login" element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
         <Route element={<Layout />}>
           <Route path="/app" element={<Dashboard />} />
           <Route path="/explore" element={<ExplorePage />} />

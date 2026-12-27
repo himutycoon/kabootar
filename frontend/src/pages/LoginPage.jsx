@@ -1,4 +1,4 @@
-import { createElement, useState, useRef, useEffect } from 'react';
+import { createElement, useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { auth } from '../lib/firebase';
 import {
   RecaptchaVerifier,
@@ -12,12 +12,13 @@ import { Capacitor } from '@capacitor/core';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ArrowRight, ArrowLeft, Shield, RotateCcw, Edit2, Phone, BadgeCheck, MessageCircle, Star } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Shield, RotateCcw, Edit2, Phone, BadgeCheck, MessageCircle, Star, KeyRound, UserRound, Check } from 'lucide-react';
 import { pushBackHandler } from '../lib/backStack';
 import LegalModal from '../components/LegalModal';
 import LoginMap from '../components/LoginMap';
 
 const isNativeApp = Capacitor.isNativePlatform();
+const AssistantBubble = lazy(() => import('../components/assistant/AssistantBubble'));
 const STEPS = { HOME: 'home', PHONE: 'phone', OTP: 'otp', NAME: 'name' };
 const RESEND_SECS = 30;
 
@@ -29,6 +30,7 @@ export default function LoginPage() {
   const [name, setName]             = useState('');
   const [loading, setLoading]       = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [verified, setVerified]     = useState(false);
   const [idToken, setIdToken]       = useState(null);
   const [resendTimer, setResendTimer] = useState(0);
   const [otpSending, setOtpSending] = useState(false);
@@ -52,7 +54,12 @@ export default function LoginPage() {
     }, 1000);
   };
 
+  // A short "You're in" check before leaving the sign-in screen
   const redirectAfterLogin = (res) => {
+    setVerified(true);
+    setTimeout(() => goAfterLogin(res), 900);
+  };
+  const goAfterLogin = (res) => {
     if (res?.requiresProfileCompletion) navigate('/complete-profile', { replace: true });
     else navigate(location.state?.from || '/', { replace: true });
   };
@@ -60,7 +67,7 @@ export default function LoginPage() {
   const finishLogin = async (token, displayName = null) => {
     try {
       const res = await login(token, displayName);
-      if (res.success) { toast.success('Welcome to Kabutar'); redirectAfterLogin(res); }
+      if (res.success) redirectAfterLogin(res);
       else if (res.newUser) { setIdToken(token); setName(displayName || ''); setStep(STEPS.NAME); }
       else toast.error(res.message || 'Login failed. Check your connection.');
     } catch { toast.error('Cannot reach server. Check internet.'); }
@@ -275,7 +282,7 @@ export default function LoginPage() {
     setLoading(true);
     const res = await login(idToken, name.trim());
     setLoading(false);
-    if (res.success) { toast.success('Welcome to Kabutar'); redirectAfterLogin(res); }
+    if (res.success) redirectAfterLogin(res);
     else toast.error(res.message || 'Try again.');
   };
 
@@ -285,9 +292,9 @@ export default function LoginPage() {
     return pushBackHandler(() => handleBack());
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The welcome step is dark: match the Android status bar to it, then restore the app's white bar
+  // The sign-in screens are dark: match the Android status bar to it, then restore the app's white bar
   useEffect(() => {
-    if (!isNativeApp || step !== STEPS.HOME) return undefined;
+    if (!isNativeApp) return undefined;
     let sb;
     import('@capacitor/status-bar').then((m) => {
       sb = m;
@@ -299,7 +306,7 @@ export default function LoginPage() {
       sb.StatusBar.setStyle({ style: sb.Style.Light }).catch(() => {});
       sb.StatusBar.setBackgroundColor({ color: '#FFFFFF' }).catch(() => {});
     };
-  }, [step]);
+  }, []);
 
   const safeTop = { paddingTop: 'calc(env(safe-area-inset-top, 0px) + 16px)' };
 
@@ -367,6 +374,8 @@ export default function LoginPage() {
           </div>
         </div>
         {legalModal && <LegalModal type={legalModal} onClose={() => setLegalModal(null)} />}
+        {/* Kabu only on the welcome step; the number/code screens keep the top-left for Back */}
+        <Suspense fallback={null}><AssistantBubble context="login" top={window.innerWidth < 1024} lifted /></Suspense>
       </div>
     );
   }
@@ -375,30 +384,42 @@ export default function LoginPage() {
   const stepNumber = step === STEPS.PHONE ? 1 : step === STEPS.OTP ? 2 : 3;
   const title = step === STEPS.PHONE ? 'Enter your mobile number'
     : step === STEPS.OTP ? 'Enter the 6-digit code' : 'What should we call you?';
+  const StepIcon = step === STEPS.PHONE ? Phone : step === STEPS.OTP ? KeyRound : UserRound;
+  const filled = otp.filter(Boolean).length;
+  const btn = 'w-full h-[54px] rounded-2xl bg-kb-500 hover:bg-kb-600 active:scale-[0.99] disabled:bg-white/10 disabled:text-slate-500 disabled:shadow-none text-white text-[16px] font-semibold flex items-center justify-center gap-2.5 shadow-[0_8px_30px_-8px_rgba(255,107,10,0.7)] transition';
+  const field = 'rounded-2xl bg-white/[0.05] border border-white/10 focus-within:border-kb-500 focus-within:bg-white/[0.08] focus-within:shadow-[0_0_0_4px_rgba(255,107,10,0.18)] transition';
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-white font-inter text-slate-900 overflow-y-auto" style={safeTop}>
-      <div className="flex items-center gap-2 px-4">
+    <div className="relative min-h-[100dvh] flex flex-col bg-[#0B1220] font-inter text-white overflow-y-auto overflow-x-hidden" style={safeTop}>
+      <style>{STEP_CSS}</style>
+      <LoginMap labels={false} className="pointer-events-none absolute -right-28 -top-16 w-[400px] lg:w-[620px] lg:-right-10 opacity-20" />
+
+      <div className="relative flex items-center gap-3 px-4 w-full max-w-md mx-auto">
         <button onClick={handleBack} aria-label="Back"
-          className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-slate-700 active:bg-slate-100">
-          <ArrowLeft size={21} />
+          className="w-10 h-10 rounded-full bg-white/[0.07] border border-white/10 flex items-center justify-center text-slate-200 active:bg-white/15 hover:bg-white/10">
+          <ArrowLeft size={20} />
         </button>
         {step !== STEPS.NAME && (
-          <div className="flex-1 flex gap-1.5 max-w-[120px] ml-auto">
+          <div className="flex-1 flex items-center gap-2 max-w-[150px] ml-auto" aria-label={`Step ${stepNumber} of 2`}>
             {[1, 2].map(n => (
-              <span key={n} className={`flex-1 h-1 rounded-full transition-colors ${n <= stepNumber ? 'bg-kb-500' : 'bg-slate-200'}`} />
+              <span key={n} className="relative flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <span className={`absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-kb-500 to-kb-300 transition-all duration-500 ${n <= stepNumber ? 'w-full' : 'w-0'}`} />
+              </span>
             ))}
           </div>
         )}
       </div>
 
-      <div className="flex-1 px-6 pt-6 pb-8">
-        <h2 className="text-[26px] leading-tight font-semibold tracking-[-0.02em]">{title}</h2>
-        <p className="mt-2 text-[15px] text-slate-600 leading-relaxed">
+      <div key={step} className="lm-step relative flex-1 px-6 pt-8 pb-8 w-full max-w-md mx-auto">
+        <span className="w-14 h-14 rounded-2xl bg-gradient-to-br from-kb-500 to-[#FF9A52] flex items-center justify-center shadow-[0_10px_40px_-10px_rgba(255,107,10,0.8)]">
+          <StepIcon size={24} />
+        </span>
+        <h2 className="mt-6 text-[28px] leading-tight font-semibold tracking-[-0.025em]">{title}</h2>
+        <p className="mt-2 text-[15px] text-slate-400 leading-relaxed">
           {step === STEPS.PHONE && "We'll text you a code to confirm it's you."}
           {step === STEPS.OTP && (
-            <>Sent to <span className="font-semibold text-slate-900">+91 {phone}</span>{' '}
-              <button onClick={handleBack} className="inline-flex items-center gap-1 text-kb-600 font-semibold">
+            <>Sent to <span className="font-semibold text-white">+91 {phone}</span>{' '}
+              <button onClick={handleBack} className="inline-flex items-center gap-1 text-kb-300 font-semibold hover:text-kb-200">
                 <Edit2 size={13} /> Change
               </button>
             </>
@@ -411,10 +432,12 @@ export default function LoginPage() {
         {/* ── Phone ── */}
         {step === STEPS.PHONE && (
           <div className="mt-8 space-y-4">
-            <div className="flex items-stretch h-14 rounded-xl border border-slate-200 focus-within:border-kb-500 focus-within:ring-4 focus-within:ring-kb-100 transition-colors overflow-hidden">
-              <span className="flex items-center px-4 text-[17px] font-semibold text-slate-600 border-r border-slate-200 bg-slate-50">+91</span>
+            <div className={`flex items-stretch h-[58px] overflow-hidden ${field}`}>
+              <span className="flex items-center gap-2 pl-4 pr-3 text-[17px] font-semibold text-slate-300 border-r border-white/10">
+                <IndiaFlag /> +91
+              </span>
               <input
-                className="flex-1 min-w-0 px-4 text-[19px] font-semibold tracking-[0.12em] text-slate-900 outline-none placeholder:text-slate-300 placeholder:font-normal placeholder:tracking-normal"
+                className="flex-1 min-w-0 px-4 bg-transparent text-[20px] font-semibold tracking-[0.12em] text-white outline-none placeholder:text-slate-600 placeholder:font-normal placeholder:tracking-normal"
                 placeholder="98765 43210"
                 aria-label="Mobile number"
                 value={phone}
@@ -423,31 +446,36 @@ export default function LoginPage() {
                 onFocus={e => e.target.scrollIntoView({ behavior: 'smooth', block: 'center' })}
                 type="tel" inputMode="numeric" autoComplete="tel-national" autoFocus maxLength={10}
               />
+              {phone.length === 10 && <span className="lm-pop flex items-center pr-4 text-emerald-400"><Check size={20} /></span>}
             </div>
-            <button onClick={sendOtp} disabled={loading || phone.length < 10}
-              className="w-full h-[52px] rounded-xl bg-kb-500 active:bg-kb-600 disabled:bg-slate-200 disabled:text-slate-400 text-white text-[16px] font-semibold flex items-center justify-center gap-2.5 transition-colors">
+            <button onClick={sendOtp} disabled={loading || phone.length < 10} className={btn}>
               {otpSending ? <><Spinner /><span>Sending code</span><SendingDots /></>
                 : loading ? <Spinner /> : <><span>Send code</span><ArrowRight size={18} /></>}
             </button>
             {otpSending && (
-              <button onClick={handleBack} className="w-full h-11 text-[14px] text-slate-500 font-semibold">
+              <button onClick={handleBack} className="w-full h-11 text-[14px] text-slate-400 font-semibold hover:text-white">
                 Wrong number? Go back
               </button>
             )}
+            <p className="flex items-center justify-center gap-1.5 pt-2 text-[12.5px] text-slate-500">
+              <Shield size={13} /> Your number is only shared after you agree a deal
+            </p>
           </div>
         )}
 
         {/* ── Code ── */}
         {step === STEPS.OTP && (
-          <div className="mt-8 space-y-5">
-            <div className="grid grid-cols-6 gap-2 w-full max-w-sm">
+          <div className="mt-8 space-y-6">
+            <div className="grid grid-cols-6 gap-2 sm:gap-2.5 w-full">
               {otp.map((d, i) => (
                 <input key={i}
                   ref={el => (otpRefs.current[i] = el)}
                   aria-label={`Digit ${i + 1}`}
-                  className={`w-full h-14 text-center text-[22px] font-semibold rounded-xl border outline-none transition-colors
-                    ${loading ? 'opacity-50' : ''}
-                    ${d ? 'border-kb-500 bg-kb-50 text-slate-900' : 'border-slate-200 text-slate-900 focus:border-kb-500 focus:ring-4 focus:ring-kb-100'}`}
+                  className={`w-full h-[60px] text-center text-[24px] font-semibold rounded-2xl border outline-none bg-white/[0.05] text-white caret-kb-300 transition
+                    ${loading ? 'lm-shimmer border-kb-500/50' : ''}
+                    ${d && !loading ? 'lm-pop border-kb-500 bg-kb-500/15 shadow-[0_0_24px_-6px_rgba(255,107,10,0.8)]' : ''}
+                    ${!d && !loading ? 'border-white/10 focus:border-kb-300 focus:bg-white/[0.09] focus:shadow-[0_0_0_4px_rgba(255,107,10,0.18)]' : ''}`}
+                  style={loading ? { animationDelay: `${i * 0.08}s` } : undefined}
                   value={d}
                   onChange={e => handleOtpChange(e.target.value, i)}
                   onKeyDown={e => handleOtpKey(e, i)}
@@ -460,56 +488,113 @@ export default function LoginPage() {
                 />
               ))}
             </div>
-            <p className="text-[13px] text-slate-500">{loading ? 'Checking your code…' : 'The code may fill in automatically from the SMS.'}</p>
+            <p className="text-[13px] text-slate-500 -mt-2">
+              {loading ? <span className="text-kb-300 font-semibold">Checking your code…</span>
+                : filled ? `${6 - filled} more to go` : 'The code may fill in automatically from the SMS.'}
+            </p>
 
             {!loading && (
               <>
-                <button onClick={verifyOtp} disabled={otp.join('').length !== 6}
-                  className="w-full h-[52px] rounded-xl bg-kb-500 active:bg-kb-600 disabled:bg-slate-200 disabled:text-slate-400 text-white text-[16px] font-semibold flex items-center justify-center gap-2.5 transition-colors">
+                <button onClick={verifyOtp} disabled={otp.join('').length !== 6} className={btn}>
                   <Shield size={18} /> Verify and continue
                 </button>
-                <div className="text-center">
+                <div className="flex justify-center">
                   {resendTimer > 0 ? (
-                    <p className="text-[14px] text-slate-500">Resend code in <span className="font-semibold text-slate-900">{resendTimer}s</span></p>
+                    <p className="inline-flex items-center gap-2.5 text-[14px] text-slate-400">
+                      <CountdownRing value={resendTimer} total={RESEND_SECS} />
+                      Resend code in <span className="font-semibold text-white tabular-nums">{resendTimer}s</span>
+                    </p>
                   ) : (
-                    <button onClick={resendOtp} className="inline-flex items-center gap-1.5 h-10 px-3 text-[14px] font-semibold text-kb-600">
+                    <button onClick={resendOtp} className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-white/[0.06] border border-white/10 text-[14px] font-semibold text-kb-300 hover:bg-white/10">
                       <RotateCcw size={14} /> Resend code
                     </button>
                   )}
                 </div>
               </>
             )}
-            {loading && <div className="flex justify-center py-2"><Spinner dark /></div>}
+            {loading && <div className="flex justify-center py-2"><Spinner /></div>}
           </div>
         )}
 
         {/* ── Name ── */}
         {step === STEPS.NAME && (
           <div className="mt-8 space-y-4">
-            <input
-              className="w-full h-14 px-4 rounded-xl border border-slate-200 text-[17px] font-semibold text-slate-900 outline-none focus:border-kb-500 focus:ring-4 focus:ring-kb-100 placeholder:text-slate-300 placeholder:font-normal transition-colors"
-              placeholder="Your full name"
-              aria-label="Full name"
-              autoComplete="name"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && submitName()}
-              autoFocus
-            />
-            <button onClick={submitName} disabled={loading || name.trim().length < 2}
-              className="w-full h-[52px] rounded-xl bg-kb-500 active:bg-kb-600 disabled:bg-slate-200 disabled:text-slate-400 text-white text-[16px] font-semibold flex items-center justify-center gap-2.5 transition-colors">
+            <div className={`h-[58px] flex ${field}`}>
+              <input
+                className="w-full px-4 bg-transparent text-[18px] font-semibold text-white outline-none placeholder:text-slate-600 placeholder:font-normal"
+                placeholder="Your full name"
+                aria-label="Full name"
+                autoComplete="name"
+                value={name}
+                onChange={e => setName(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && submitName()}
+                autoFocus
+              />
+            </div>
+            <button onClick={submitName} disabled={loading || name.trim().length < 2} className={btn}>
               {loading ? <Spinner /> : <><span>Get started</span><ArrowRight size={18} /></>}
             </button>
           </div>
         )}
       </div>
 
+      {verified && <VerifiedOverlay />}
       {legalModal && <LegalModal type={legalModal} onClose={() => setLegalModal(null)} />}
     </div>
   );
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+const STEP_CSS = `
+.lm-step { animation: lm-in .35s cubic-bezier(.2,.8,.2,1) both; }
+.lm-pop { animation: lm-pop .22s ease-out; }
+.lm-shimmer { animation: lm-shimmer 1s ease-in-out infinite; }
+.lm-check path { stroke-dasharray: 30; stroke-dashoffset: 30; animation: lm-tick .45s .15s ease-out forwards; }
+.lm-ring { animation: lm-ring .7s ease-out forwards; }
+@keyframes lm-in { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+@keyframes lm-pop { 0% { transform: scale(.85) } 60% { transform: scale(1.08) } 100% { transform: scale(1) } }
+@keyframes lm-shimmer { 0%, 100% { background-color: rgba(255,107,10,.06) } 50% { background-color: rgba(255,107,10,.22) } }
+@keyframes lm-tick { to { stroke-dashoffset: 0 } }
+@keyframes lm-ring { from { transform: scale(.6); opacity: .9 } to { transform: scale(1.9); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .lm-step, .lm-pop, .lm-shimmer, .lm-ring { animation: none } .lm-check path { animation: none; stroke-dashoffset: 0 } }`;
+
+function CountdownRing({ value, total }) {
+  const c = 2 * Math.PI * 9;
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" className="-rotate-90" aria-hidden="true">
+      <circle cx="11" cy="11" r="9" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="2.5" />
+      <circle cx="11" cy="11" r="9" fill="none" stroke="#FF6B0A" strokeWidth="2.5" strokeLinecap="round"
+        strokeDasharray={c} strokeDashoffset={c * (1 - value / total)} style={{ transition: 'stroke-dashoffset 1s linear' }} />
+    </svg>
+  );
+}
+
+function VerifiedOverlay() {
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0B1220]/90 backdrop-blur-sm lm-step" role="status">
+      <div className="relative w-24 h-24">
+        <span className="lm-ring absolute inset-0 rounded-full bg-emerald-400/40" />
+        <span className="relative w-24 h-24 rounded-full bg-emerald-500 flex items-center justify-center shadow-[0_0_60px_-10px_rgba(16,185,129,0.9)]">
+          <svg width="44" height="44" viewBox="0 0 24 24" className="lm-check" aria-hidden="true">
+            <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      </div>
+      <p className="mt-6 text-[20px] font-semibold text-white">You're in</p>
+      <p className="mt-1 text-[14px] text-slate-400">Welcome to Kabutar</p>
+    </div>
+  );
+}
+
+function IndiaFlag() {
+  return (
+    <svg width="22" height="15" viewBox="0 0 22 15" className="rounded-[3px] overflow-hidden" aria-hidden="true">
+      <rect width="22" height="5" fill="#FF9933" /><rect y="5" width="22" height="5" fill="#fff" /><rect y="10" width="22" height="5" fill="#138808" />
+      <circle cx="11" cy="7.5" r="1.8" fill="none" stroke="#000080" strokeWidth=".6" />
+    </svg>
+  );
+}
 
 function SendingDots() {
   return (
