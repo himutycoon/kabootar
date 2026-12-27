@@ -323,7 +323,7 @@ export default function LoginPage() {
 
         {/* live map: fills the space above the text on phones, the left half on desktop */}
         <div className="pointer-events-none relative flex-1 min-h-[180px] -mt-6 flex justify-center lg:absolute lg:inset-y-0 lg:left-0 lg:w-1/2 lg:mt-0 lg:items-center">
-          <LoginMap className="absolute inset-0 w-full h-full lg:static lg:h-auto lg:max-h-[92vh]" />
+          <LoginMap className="absolute inset-0 lg:inset-x-10 lg:inset-y-12" />
           <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-b from-transparent to-[#0B1220] lg:hidden" />
         </div>
 
@@ -392,7 +392,7 @@ export default function LoginPage() {
   return (
     <div className="relative min-h-[100dvh] flex flex-col bg-[#0B1220] font-inter text-white overflow-y-auto overflow-x-hidden" style={safeTop}>
       <style>{STEP_CSS}</style>
-      <LoginMap labels={false} className="pointer-events-none absolute -right-28 -top-16 w-[400px] lg:w-[620px] lg:-right-10 opacity-20" />
+      <LoginMap variant="ambient" className="absolute -right-32 -top-24 w-[400px] lg:w-[620px] lg:-right-10 lg:-top-16 opacity-[0.14]" />
 
       <div className="relative flex items-center gap-3 px-4 w-full max-w-md mx-auto">
         <button onClick={handleBack} aria-label="Back"
