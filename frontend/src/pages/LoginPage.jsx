@@ -15,6 +15,7 @@ import toast from 'react-hot-toast';
 import { ArrowRight, ArrowLeft, Shield, RotateCcw, Edit2, Phone, BadgeCheck, MessageCircle, Star } from 'lucide-react';
 import { pushBackHandler } from '../lib/backStack';
 import LegalModal from '../components/LegalModal';
+import LoginMap from '../components/LoginMap';
 
 const isNativeApp = Capacitor.isNativePlatform();
 const STEPS = { HOME: 'home', PHONE: 'phone', OTP: 'otp', NAME: 'name' };
@@ -284,59 +285,86 @@ export default function LoginPage() {
     return pushBackHandler(() => handleBack());
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The welcome step is dark: match the Android status bar to it, then restore the app's white bar
+  useEffect(() => {
+    if (!isNativeApp || step !== STEPS.HOME) return undefined;
+    let sb;
+    import('@capacitor/status-bar').then((m) => {
+      sb = m;
+      m.StatusBar.setStyle({ style: m.Style.Dark }).catch(() => {});
+      m.StatusBar.setBackgroundColor({ color: '#0B1220' }).catch(() => {});
+    }).catch(() => {});
+    return () => {
+      if (!sb) return;
+      sb.StatusBar.setStyle({ style: sb.Style.Light }).catch(() => {});
+      sb.StatusBar.setBackgroundColor({ color: '#FFFFFF' }).catch(() => {});
+    };
+  }, [step]);
+
   const safeTop = { paddingTop: 'calc(env(safe-area-inset-top, 0px) + 16px)' };
-  const safeBottom = { paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' };
 
   // ── Welcome screen ──────────────────────────────────────────────────────────
   if (step === STEPS.HOME) {
     return (
-      <div className="min-h-[100dvh] flex flex-col bg-[#FAF9F7] font-inter text-slate-900" style={safeTop}>
-        <div className="flex justify-end px-4">
+      <div className="relative min-h-[100dvh] flex flex-col overflow-hidden bg-[#0B1220] font-inter text-white" style={safeTop}>
+        <div className="relative flex justify-end px-4">
           <button onClick={() => navigate('/app', { replace: true })}
-            className="h-10 px-3 rounded-lg text-[14px] font-semibold text-slate-600 active:bg-slate-100">
+            className="h-10 px-3 rounded-lg text-[14px] font-semibold text-slate-300 active:bg-white/10 hover:text-white">
             Not now
           </button>
         </div>
 
-        <div className="flex-1 flex flex-col justify-center px-6 pb-6">
-          <img src="/brand/logo-128.png" alt="" width={72} height={72} className="w-[72px] h-[72px] rounded-2xl" />
-          <h1 className="mt-6 text-[30px] leading-[1.15] font-semibold tracking-[-0.025em]">
-            Your journey can <span className="text-kb-500">deliver more.</span>
-          </h1>
-          <p className="mt-3 text-[16px] text-slate-600 leading-relaxed">
-            Send parcels with travellers already heading your way, or earn on trips you're already taking.
-          </p>
-          <ul className="mt-7 space-y-3.5">
-            {[
-              [BadgeCheck, 'Travellers verify their ID before posting trips'],
-              [MessageCircle, 'Agree the details in the app before you meet'],
-              [Star, 'Reviews only come from completed deliveries'],
-            ].map(([icon, text]) => (
-              <li key={text} className="flex items-center gap-3 text-[15px] text-slate-700">
-                <span className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-kb-600 flex items-center justify-center shrink-0">
-                  {createElement(icon, { size: 17 })}
-                </span>
-                {text}
-              </li>
-            ))}
-          </ul>
+        {/* live map: fills the space above the text on phones, the left half on desktop */}
+        <div className="pointer-events-none relative flex-1 min-h-[180px] -mt-6 flex justify-center lg:absolute lg:inset-y-0 lg:left-0 lg:w-1/2 lg:mt-0 lg:items-center">
+          <LoginMap className="absolute inset-0 w-full h-full lg:static lg:h-auto lg:max-h-[92vh]" />
+          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-b from-transparent to-[#0B1220] lg:hidden" />
         </div>
 
-        <div className="px-4 space-y-3" style={safeBottom}>
-          <button onClick={() => { setStep(STEPS.PHONE); setPhone(''); }}
-            className="w-full h-[52px] rounded-xl bg-kb-500 active:bg-kb-600 text-white text-[16px] font-semibold flex items-center justify-center gap-2.5">
-            <Phone size={18} /> Continue with phone
-          </button>
-          <button onClick={signInWithGoogle} disabled={googleLoading}
-            className="w-full h-[52px] rounded-xl bg-white border border-slate-200 active:bg-slate-50 text-slate-800 text-[16px] font-semibold flex items-center justify-center gap-3 disabled:opacity-70">
-            {googleLoading ? <Spinner dark /> : <><GoogleIcon /><span>Continue with Google</span></>}
-          </button>
-          <p className="text-center text-[12px] text-slate-500 pt-1 leading-relaxed">
-            By continuing you agree to our{' '}
-            <button onClick={() => setLegalModal('terms')} className="underline underline-offset-2 text-slate-700">Terms</button>
-            {' '}and{' '}
-            <button onClick={() => setLegalModal('privacy')} className="underline underline-offset-2 text-slate-700">Privacy Policy</button>
-          </p>
+        <div className="relative flex flex-col lg:flex-1 lg:justify-center lg:ml-[50%] lg:max-w-[520px] lg:px-10">
+          <div className="px-6 pb-5 -mt-2 lg:mt-0 lg:px-0 lg:pb-8">
+            <span className="inline-flex items-center gap-2 h-7 px-3 rounded-full bg-white/[0.07] border border-white/10 text-[12px] font-semibold text-slate-300">
+              <span className="relative flex w-2 h-2">
+                <span className="absolute inset-0 rounded-full bg-kb-300 animate-ping opacity-75" />
+                <span className="relative w-2 h-2 rounded-full bg-kb-500" />
+              </span>
+              Parcels moving city to city
+            </span>
+            <h1 className="mt-4 text-[32px] lg:text-[44px] leading-[1.1] font-semibold tracking-[-0.03em]">
+              Your journey can <span className="bg-gradient-to-r from-kb-500 to-kb-300 bg-clip-text text-transparent">deliver more.</span>
+            </h1>
+            <p className="mt-3 text-[15.5px] lg:text-[17px] text-slate-400 leading-relaxed">
+              Send parcels with travellers already heading your way, or earn on trips you're already taking.
+            </p>
+          </div>
+
+          <div className="mx-3 lg:mx-0 rounded-[28px] bg-white/[0.06] border border-white/10 backdrop-blur-xl p-4 space-y-3 shadow-[0_-10px_60px_-20px_rgba(255,107,10,0.35)]"
+            style={{ marginBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
+            <div className="flex flex-wrap gap-1.5 pb-1">
+              {[
+                [BadgeCheck, 'ID-verified travellers'],
+                [MessageCircle, 'Chat before you meet'],
+                [Star, 'Real reviews'],
+              ].map(([icon, text]) => (
+                <span key={text} className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/[0.06] text-[12px] text-slate-300">
+                  {createElement(icon, { size: 13, className: 'text-kb-300' })}{text}
+                </span>
+              ))}
+            </div>
+            <button onClick={() => { setStep(STEPS.PHONE); setPhone(''); }}
+              className="w-full h-[54px] rounded-2xl bg-kb-500 hover:bg-kb-600 active:scale-[0.99] text-white text-[16px] font-semibold flex items-center justify-center gap-2.5 shadow-[0_8px_30px_-8px_rgba(255,107,10,0.7)] transition">
+              <Phone size={18} /> Continue with phone
+            </button>
+            <button onClick={signInWithGoogle} disabled={googleLoading}
+              className="w-full h-[54px] rounded-2xl bg-white hover:bg-slate-100 active:scale-[0.99] text-slate-900 text-[16px] font-semibold flex items-center justify-center gap-3 disabled:opacity-70 transition">
+              {googleLoading ? <Spinner dark /> : <><GoogleIcon /><span>Continue with Google</span></>}
+            </button>
+            <p className="text-center text-[12px] text-slate-400 pt-0.5 leading-relaxed">
+              By continuing you agree to our{' '}
+              <button onClick={() => setLegalModal('terms')} className="underline underline-offset-2 text-slate-200">Terms</button>
+              {' '}and{' '}
+              <button onClick={() => setLegalModal('privacy')} className="underline underline-offset-2 text-slate-200">Privacy Policy</button>
+            </p>
+          </div>
         </div>
         {legalModal && <LegalModal type={legalModal} onClose={() => setLegalModal(null)} />}
       </div>
