@@ -48,3 +48,10 @@
 }
 # Firebase and Google Play services ship their own R8 rules (consumer rules), so
 # they are no longer kept whole here; keeping them whole blocked obfuscation.
+
+# ── Optional sign-in providers we don't ship ─────────────────────────────────
+# @capacitor-firebase/authentication references Facebook Login (and some other
+# providers) that the app doesn't include. Kabutar signs in with phone and Google
+# only, so those code paths never run.
+-dontwarn com.facebook.**
+-dontwarn kotlin.coroutines.jvm.internal.SpillingKt
